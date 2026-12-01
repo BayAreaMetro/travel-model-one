@@ -39,6 +39,8 @@ from typing import Any, Sequence
 import numpy as np
 import pandas as pd
 
+from airport_config import ACCESS_MODES, EXPECTED_N_TAZ, TOD_ORDER, build_output_file_map
+
 
 # %% configuration ------------------------------------------------------------
 HERE = Path(__file__).resolve().parent
@@ -53,7 +55,6 @@ OUTPUT_DIR = HERE / "output"
 # Parameter tables read by the demand calculation. The TOD/access/submode
 # combination tables are assembled in memory from these component files.
 PARAMETER_FILES = {
-    "airport_output_file_map": "user_input_airport_output_file_map.csv",
     "airport_passenger_targets": "user_input_airport_passenger_targets.csv",
     "super_district_shares": "derived_airport_non_transit_super_district_shares.csv",
     "airport_non_transit_zone_access_mode_shares": "derived_airport_non_transit_zone_access_mode_shares.csv",
@@ -65,21 +66,6 @@ PARAMETER_FILES = {
     "airport_transit_zone_shares": "derived_airport_transit_zone_shares.csv",
     "vehicle_occupancy": "user_input_airport_non_transit_vehicle_occupancy.csv",
 }
-
-EXPECTED_N_TAZ = 1454
-# Maps each non-transit access-mode code to a human-readable name, e.g. for
-# logging. Iterating this dict yields the codes in the order below.
-ACCESS_MODES = {
-    "ES": "escort/curb drop-off",
-    "PK": "parking",
-    "RN": "rental car",
-    "TX": "taxi",
-    "LI": "limo",
-    "VN": "van/shared shuttle",
-    "HT": "hotel shuttle",
-    "CH": "charter/other",
-}
-TOD_ORDER = ("EA", "AM", "MD", "PM", "EV")
 
 
 # %% parameter CSV loader -----------------------------------------------------
@@ -273,7 +259,7 @@ def load_and_prepare(parameters_dir: Path) -> dict:
     """Load parameter CSVs and assemble the combined share tables in memory."""
     raw = load_parameters(parameters_dir)
 
-    zone_def = _clean_names_upper(raw["airport_output_file_map"])
+    zone_def = _clean_names_upper(build_output_file_map())
     target_df = _clean_names_upper(raw["airport_passenger_targets"])
     zone_share = _clean_names_upper(raw["super_district_shares"])
     zone_share_detail = _clean_names_upper(raw["airport_non_transit_zone_access_mode_shares"])
@@ -286,11 +272,6 @@ def load_and_prepare(parameters_dir: Path) -> dict:
     conv_df = _clean_names_upper(raw["vehicle_occupancy"])
 
     required = {
-        "user_input_airport_output_file_map.csv": (
-            zone_def,
-            ["FILE_NAME", "AIRPORT", "DIRECTION", "YEAR", "AIRPORT_TAZ",
-             "TAZ_MIN", "TAZ_MAX"],
-        ),
         "user_input_airport_passenger_targets.csv": (
             target_df, ["FILE_NAME", "AIRPORT", "DIRECTION", "YEAR", "TARGET"]
         ),
@@ -442,7 +423,7 @@ def load_taz_lookup(csv_path: Path) -> pd.DataFrame:
 
     # The authoritative correspondence includes 21 external zones (1455-1475).
     # The airport matrices use the 1..1454 internal TAZ system, matching the
-    # supplied Gosling tables and user_input_airport_output_file_map.csv.
+    # supplied Gosling tables and airport_config.build_output_file_map().
     lookup = lookup.loc[lookup["TAZ"].between(1, EXPECTED_N_TAZ)].copy()
     if set(lookup["TAZ"]) != set(range(1, EXPECTED_N_TAZ + 1)):
         raise ValueError(f"{csv_path.name} must contain every internal TAZ 1..{EXPECTED_N_TAZ}")

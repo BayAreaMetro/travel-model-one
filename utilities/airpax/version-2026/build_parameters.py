@@ -41,6 +41,17 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from airport_config import (
+    ACCESS_MODES,
+    AIRPORTS,
+    DERIVED_PARAMETER_FILES,
+    DIRECTIONS,
+    EXPECTED_N_TAZ,
+    TOD_ORDER,
+    USER_INPUT_PARAMETER_FILES,
+    build_output_file_map,
+)
+
 
 # ---------------------------------------------------------------------------
 # Default project layout
@@ -54,22 +65,6 @@ DEFAULT_GOSLING_DIR = BOX_AIRPORTS_DIR / "GoslingSummaries_2007_2035b_dbfs"
 #     https://app.asana.com/1/11860278793487/project/13098083395690/task/1212780679760302
 DEFAULT_TRANSIT_SOURCE = BOX_AIRPORTS_DIR / "Transit" / "TPS_TAZ_airport_TOD.xlsx"
 
-TOD_ORDER = ("EA", "AM", "MD", "PM", "EV")
-# Maps each non-transit access-mode code to a human-readable name, e.g. for
-# logging. Iterating this dict yields the codes in the order below.
-ACCESS_MODES = {
-    "ES": "escort/curb drop-off",
-    "PK": "parking",
-    "RN": "rental car",
-    "TX": "taxi",
-    "LI": "limo",
-    "VN": "van/shared shuttle",
-    "HT": "hotel shuttle",
-    "CH": "charter/other",
-}
-AIRPORTS = ("OAK", "SFO", "SJC")
-DIRECTIONS = ("from", "to")
-EXPECTED_N_TAZ = 1454
 SHARE_DECIMALS = 4
 
 # Source-year mapping for model-year district and submode distributions.
@@ -77,23 +72,10 @@ GOSLING_SUPER_DIST_SOURCE_BY_MODEL_YEAR = {2023: "2007", 2050: "2035b"}
 GOSLING_ZONE_SHARE_SOURCE_YEAR = "2007"
 
 # User-maintained configuration and assumption files.
-INPUT_PARAMETER_FILES = {
-    "airport_output_file_map": "user_input_airport_output_file_map.csv",
-    "airport_passenger_targets": "user_input_airport_passenger_targets.csv",
-    "vehicle_occupancy": "user_input_airport_non_transit_vehicle_occupancy.csv",
-    "airport_non_transit_tod_shares": "user_input_airport_non_transit_tod_shares.csv",
-    "airport_non_transit_access_mode_shares": "user_input_airport_non_transit_access_mode_shares.csv",
-    "airport_transit_tod_shares": "user_input_airport_transit_tod_shares.csv",
-    "airport_transit_mode_shares": "user_input_airport_transit_mode_shares.csv",
-}
+INPUT_PARAMETER_FILES = USER_INPUT_PARAMETER_FILES
 
 # Parameter files built from the source data.
-OUTPUT_PARAMETER_FILES = {
-    "super_district_shares": "derived_airport_non_transit_super_district_shares.csv",
-    "airport_non_transit_submode_shares": "derived_airport_non_transit_submode_shares.csv",
-    "airport_non_transit_zone_access_mode_shares": "derived_airport_non_transit_zone_access_mode_shares.csv",
-    "airport_transit_zone_shares": "derived_airport_transit_zone_shares.csv",
-}
+OUTPUT_PARAMETER_FILES = DERIVED_PARAMETER_FILES
 
 SHARE_COLUMNS_BY_INPUT = {
     "airport_non_transit_tod_shares": ["share_tod"],
@@ -202,16 +184,16 @@ def _write_share_csv(df: pd.DataFrame, path: Path, share_columns: list[str]) -> 
 # Primitive parameter inputs
 # ---------------------------------------------------------------------------
 def load_primitive_parameters(parameters_dir: Path) -> dict[str, pd.DataFrame]:
-    """Load and validate the seven user-maintained primitive parameter CSVs."""
+    """Load and validate the six user-maintained primitive parameter CSVs,
+    plus the generated airport/direction/model-year output-file map.
+    """
     p = {
         key: _normalize_text(_read_parameter_csv(parameters_dir, key))
         for key in INPUT_PARAMETER_FILES
     }
+    p["airport_output_file_map"] = build_output_file_map()
 
     required = {
-        "airport_output_file_map": [
-            "file_name", "airport", "direction", "year", "airport_taz", "taz_min", "taz_max"
-        ],
         "airport_passenger_targets": [
             "file_name", "airport", "direction", "year", "target"
         ],
@@ -227,9 +209,6 @@ def load_primitive_parameters(parameters_dir: Path) -> dict[str, pd.DataFrame]:
         _require_columns(p[key], INPUT_PARAMETER_FILES[key], columns)
         _require_no_nulls(p[key], INPUT_PARAMETER_FILES[key], columns)
 
-    _require_unique(
-        p["airport_output_file_map"], INPUT_PARAMETER_FILES["airport_output_file_map"], ["file_name"]
-    )
     _require_unique(
         p["airport_passenger_targets"], INPUT_PARAMETER_FILES["airport_passenger_targets"], ["file_name"]
     )
@@ -290,7 +269,11 @@ def load_primitive_parameters(parameters_dir: Path) -> dict[str, pd.DataFrame]:
     map_meta = p["airport_output_file_map"][["file_name", "airport", "direction", "year"]].sort_values("file_name")
     target_meta = p["airport_passenger_targets"][["file_name", "airport", "direction", "year"]].sort_values("file_name")
     if not map_meta.reset_index(drop=True).equals(target_meta.reset_index(drop=True)):
-        raise ValueError("user_input_airport_passenger_targets.csv metadata does not match user_input_airport_output_file_map.csv")
+        raise ValueError(
+            "user_input_airport_passenger_targets.csv metadata does not match the "
+            "generated airport/direction/model-year output-file map "
+            "(airport_config.build_output_file_map())."
+        )
 
     unsupported_years = sorted(
         set(p["airport_output_file_map"]["year"]) - set(GOSLING_SUPER_DIST_SOURCE_BY_MODEL_YEAR)

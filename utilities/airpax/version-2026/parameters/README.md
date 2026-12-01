@@ -6,7 +6,7 @@ File prefixes identify how each parameter is maintained: `user_input_` files are
 
 ## Access mode codes
 
-Several files below use these two-letter non-transit access-mode codes (`ACCESS_MODES` in `build_parameters.py`/`make_air_passenger_demand.py`), e.g. as `access_mode` values or `zdist_share_<mode>` column suffixes:
+Several files below use these two-letter non-transit access-mode codes (`ACCESS_MODES` in `airport_config.py`), e.g. as `access_mode` values or `zdist_share_<mode>` column suffixes:
 
 | Code | Access mode |
 |---|---|
@@ -27,7 +27,6 @@ These files are have the prefix `user_input_airport_`.
 
 | File | Description | Source |
 |---|---|---|
-| [`output_file_map`](user_input_airport_output_file_map.csv) | Defines each airport demand output, including airport, direction, model year, airport TAZ, and modeled TAZ range. | Model configuration maintained by the user. lmz: This doesn't seem to really have any information beyond the names of the airports and their TAZs, and the base year and horizon year... Do multiple scripts use this?  This would be more readable as parameters in a script or even .yaml. |
 | [`passenger_targets`](user_input_airport_passenger_targets.csv) | Airport passenger ground-access person-trip target for each airport, direction, and model year. | Model configuration maintained by the user. lmz: What's the source of these assumptions though?  It is based on something. |
 | [`non_transit_vehicle_occupancy`](user_input_airport_non_transit_vehicle_occupancy.csv) | Person-to-vehicle conversion factors used to convert non-transit person trips to vehicle trips. | Model assumptions. lmz: A CSV is overkill for effectively two numbers... why aren't they just parameters in the script? |
 | [`non_transit_tod_shares`](user_input_airport_non_transit_tod_shares.csv) | Time-of-day distribution for non-transit airport ground-access trips by airport and direction. | 2023: FourAirportStudy (2023). The 2050 assumptions use the same TOD distributions as 2023. |
