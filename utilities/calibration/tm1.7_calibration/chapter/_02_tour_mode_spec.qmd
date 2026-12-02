@@ -1,0 +1,231 @@
+[//5]: # (### Tour Mode Choice)
+
+| | |
+|--|----|
+|**Number of Models:**| 1 |
+|**Decision-Making Unit:** | Households |
+|**Model Form**: | Nested Logit |
+|**Alternatives:** | 21 |
+: {.modelmeta}
+
+The tour mode choice model is used to determine the "main tour mode" used to travel to and from the origin to the primary destination. 
+
+There are two different levels where the mode choice decision is modeled:
+
+- The **tour** mode level (upper-level choice)
+- The **trip** mode level (lower-level choice conditional upon the upper-level choice)
+
+The tour mode level reflects the most important decisions that a traveler makes in terms of using a private car versus using public transit, non-motorized, or any other mode. Figure X show the modes for the tour mode choice model, along with nesting coefficiencts for each level of the nesting structure. 
+
+The model is distinguished by the following characteristics:
+- Segmentation of the HOV mode by occupancy categories
+- Explicit modeling of tolls vs non-toll choices as highway sub-mode
+- Distinguished between certain transit sub-modes that are characterized by their attractiveness, reliability, comfort, convenience, and other characteristics beyond travel time and cost (such as Express Bus, Light-Rail, BART, Commuter Rail)
+- Distinguished between walk and bike modes
+- Distinguished between taxis and TNC
+
+Free and pay alternatives for each auto mode allows for toll choice as a path choice within the nesting structure. This requires separate free and pay skims to be provided as an input to the model. 
+
+Transit skims are segmented by line-haul mode - local bus, light-rail/ferry, express bus, heavy rail (BART), and commuter rail. The transit skims are based on a modal hierarchy in which modes that are ranked lower in the hierarchy are used as feeder modes to modes ranked higher. 
+
+
+::: {tbl-skims}
+| Mode | Skims |
+| -- | ---- |
+| Drive-alone Free | All general purpose lanes available. Toll lanes, HOV lanes , and HOT lanes unavailable. Toll bridges are available |
+| Drive-alone pay | All general purpose and toll lanes are available. HOV lanes are unavailable. HOT lanes are available for the SOV toll rate. Toll bridges are available |
+| Shared-2 free | All general purpose lanes available. 2+ occupancy HOV lanes. Toll lanes unavailable. HOT lanes where 2+ occupant vehicles go free are available. Toll bridges are available |
+| Shared-2 pay | All general purpose lanes availabl. 2+ occupany HOV lanes and HOT lanes where 2+ occupant vehicles go free are available for free. Toll lanes and HOT Lanes where 2-occupant vehicles are tolled at the 2-occupant toll rate. Toll bridges are available |
+| Shared-3+ free | All general purpose lanes available. 2+ and 3+ occupany HOV lanes available. Toll lanes unavailable. HOT lanes where 2 or 3+ occupant vehicles go free are available. Toll bridges are available. |
+| Shared-3+ pay | All general purpose lanes available. 2+ and 3+ occupancy HOV lanes and HOT lanes where 2 or 3+ occuapnt vehicles go free are available for free. Toll lanes and HOT lanes where 3+ occupant vehicles are tolled at the 3+ occupant toll rate. Toll bridges are available |
+| Walk | Highway distance, excluding freeways, but allowing select bridges with sidewalks |
+| Bike | Highway distance, excluding freeways, but allowing select bridges with bike lanes |
+| Walk - Local | Local Bus by walk access/egress |
+| Walk - LRT/Ferry | LRT/Ferry by walk access/egress. Local bus included as feeder modes |
+| Walk - Express | Express bus by walk access/egress. Local bus and LRT/ferry included as a feeder mode |
+| Walk - Heavy Rail | Heavy Rail (i.e., BART) by walk access/egress. Local bus, LRT/Ferry, and express bus included as feeder modes |
+| Walk - Commuter Rail | Commuter Rail by walk access/egress. Local bus, LRT/Ferry, express bus, and heavy rail as feeder modes. |
+| Drive - Local | Local bus by drive access/walk egress |
+| Drive - LRT/Ferry | Express bus by drive access/walk egress. Local bus included as feeder modes| 
+| Drive - Express | Express bus by drive access/walk egress. Local bus and LRT/ferry included as feeder modes|
+| Drive - Heavy Rail | Heavy rail (i.e. BART) by drive access/walk egress. Local bus, LRT/ferry, and express bus included as feeder modes|
+| Drive - Commuter Rail | Commuter rail by drive access/walk egress. Local bus, LRT/ferry, express bus, and heavy rail included as feeder modes | 
+
+Skims used in Tour Mode Choice
+:::
+
+
+<Include tour mode choice graph>
+
+<Include classification of transit mode by operator?>
+
+
+
+<!-- ```{dot}
+//| label: fig-tour-mode
+//| fig-cap: "Tour Mode Alternative"
+
+digraph TourModeChoice {
+    rankdir=LR
+    node [shape=box, style=filled, fillcolor=white]
+
+    Choice [fillcolor=white]
+// Auto subgroup (blue)
+    Auto      [fillcolor="#cfe2f3"]
+    DA        [label="Drive Alone",      fillcolor="#cfe2f3"]
+    SR2       [label="Shared Ride 2",    fillcolor="#cfe2f3"]
+    SR3       [label="Shared Ride 3+",   fillcolor="#cfe2f3"]
+    DA_Free   [label="Drive Alone Free", fillcolor="#cfe2f3"]
+    DA_Pay    [label="Drive Alone Pay",  fillcolor="#cfe2f3"]
+    SR2_Free  [label="Shared Ride 2 Free", fillcolor="#cfe2f3"]
+    SR2_Pay   [label="Shared Ride 2 Pay",  fillcolor="#cfe2f3"]
+    SR3_Free  [label="Shared Ride 3 Free", fillcolor="#cfe2f3"]
+    SR3_Pay   [label="Shared Ride 3 Pay",  fillcolor="#cfe2f3"]
+
+    // Non-Motorized subgroup (green)
+    NonMotorized [label="Non-Motorized", fillcolor="#d9ead3"]
+    Walk         [fillcolor="#d9ead3"]
+    Bike         [fillcolor="#d9ead3"]
+
+    // Transit subgroup (orange)
+    Transit      [fillcolor="#fce5cd"]
+    WalkTransit  [label="Walk-Transit",   fillcolor="#fce5cd"]
+    WalkLocal    [label="Walk-Local",      fillcolor="#fce5cd"]
+    WalkLRT      [label="Walk-LRT&Ferry",  fillcolor="#fce5cd"]
+    WalkExpress  [label="Walk-Express",    fillcolor="#fce5cd"]
+    WalkHeavy    [label="Walk-Heavy Rail", fillcolor="#fce5cd"]
+    WalkComm     [label="Walk-Comm Rail",  fillcolor="#fce5cd"]
+    DriveTransit [label="Drive-Transit",   fillcolor="#fce5cd"]
+    DriveLocal   [label="Drive-Local",     fillcolor="#fce5cd"]
+    DriveLRT     [label="Drive-LRT&Ferry", fillcolor="#fce5cd"]
+    DriveExpress [label="Drive-Express",   fillcolor="#fce5cd"]
+    DriveHeavy   [label="Drive-Heavy Rail",fillcolor="#fce5cd"]
+    DriveComm    [label="Drive-Comm Rail", fillcolor="#fce5cd"]
+
+    // Ride-Hail subgroup (purple)
+    RideHail  [label="Ride-Hail", fillcolor="#d9d2e9"]
+    Taxi      [fillcolor="#d9d2e9"]
+    TNC       [label="TNC",        fillcolor="#d9d2e9"]
+    TNCShared [label="TNC Shared", fillcolor="#d9d2e9"]
+
+    Choice -> Auto
+    Choice -> NonMotorized
+    Choice -> Transit
+    Choice -> RideHail
+    Auto->DA
+    Auto->SR2
+    Auto->SR3
+    DA->DA_Free
+    DA->DA_Pay
+    SR2->SR2_Free
+    SR2->SR2_Pay
+    SR3->SR3_Free
+    SR3->SR3_Pay
+    NonMotorized->Walk
+    NonMotorized->Bike
+    Transit->WalkTransit
+    WalkTransit->WalkLocal
+    WalkTransit->WalkLRT
+    WalkTransit->WalkExpress
+    WalkTransit->WalkHeavy
+    WalkTransit->WalkComm
+    Transit->DriveTransit
+    DriveTransit->DriveLocal
+    DriveTransit->DriveLRT
+    DriveTransit->DriveExpress
+    DriveTransit->DriveHeavy
+    DriveTransit->DriveComm
+    RideHail->Taxi
+    RideHail->TNC
+    RideHail->TNCShared
+}
+```
+
+```{dot}
+//| label: fig-tour-mode
+//| fig-cap: "Tour Mode Choice Alternatives and Nesting Coefficients"
+
+digraph TourModeChoice {
+    node [shape=box, style="filled,rounded", fontname="Helvetica", fontsize=10, color="#00000000"]
+    edge [fontname="Helvetica", fontsize=9, fontcolor="#555555", arrowsize=0.6]
+
+    // ---- Root ----
+    Choice [label="Choice", fillcolor="#7f7f7f", fontcolor=white]
+
+    // ---- Nests ----
+    Auto         [label="Auto",           fillcolor="#ed7d31", fontcolor=white]
+    NonMotorized [label="Non-Motorized",  fillcolor="#ed7d31", fontcolor=white]
+    Transit      [label="Transit",        fillcolor="#ed7d31", fontcolor=white]
+    RideHail     [label="Ride-Hail",      fillcolor="#4472c4", fontcolor=white]
+
+    // ---- Auto subgroup ----
+    DA  [label="Drive\nAlone",     fillcolor="#f4b183"]
+    SR2 [label="Shared\nRide 2",   fillcolor="#f4b183"]
+    SR3 [label="Shared\nRide 3+",  fillcolor="#f4b183"]
+    DA_Free  [label="Drive\nAlone Free",   fillcolor="#f4b183"]
+    DA_Pay   [label="Drive\nAlone Pay",    fillcolor="#f4b183"]
+    SR2_Free [label="Shared\nRide 2 Free", fillcolor="#f4b183"]
+    SR2_Pay  [label="Shared\nRide 2 Pay",  fillcolor="#f4b183"]
+    SR3_Free [label="Shared\nRide 3+ Free",fillcolor="#f4b183"]
+    SR3_Pay  [label="Shared\nRide 3+ Pay", fillcolor="#f4b183"]
+
+    // ---- Non-Motorized subgroup ----
+    Walk [label="Walk", fillcolor="#ffc000"]
+    Bike [label="Bike", fillcolor="#ffc000"]
+
+    // ---- Transit subgroup ----
+    WalkTransit  [label="Walk-\nTransit",  fillcolor="#ed7d31", fontcolor=white]
+    DriveTransit [label="Drive-\nTransit", fillcolor="#ed7d31", fontcolor=white]
+    WalkLocal    [label="Walk-\nLocal",       fillcolor="#70ad47", fontcolor=white]
+    WalkLRT      [label="Walk-LRT\n& Ferry",  fillcolor="#70ad47", fontcolor=white]
+    WalkExpress  [label="Walk-\nExpress",     fillcolor="#70ad47", fontcolor=white]
+    WalkHeavy    [label="Walk-\nHeavy Rail",  fillcolor="#70ad47", fontcolor=white]
+    WalkComm     [label="Walk-\nComm. Rail",  fillcolor="#70ad47", fontcolor=white]
+    DriveLocal   [label="Drive-\nLocal",      fillcolor="#70ad47", fontcolor=white]
+    DriveLRT     [label="Drive-LRT\n& Ferry", fillcolor="#70ad47", fontcolor=white]
+    DriveExpress [label="Drive-\nExpress",    fillcolor="#70ad47", fontcolor=white]
+    DriveHeavy   [label="Drive-\nHeavy Rail", fillcolor="#70ad47", fontcolor=white]
+    DriveComm    [label="Drive-\nComm. Rail", fillcolor="#70ad47", fontcolor=white]
+
+    // ---- Ride-Hail subgroup ----
+    Taxi      [label="Taxi",       fillcolor="#5b9bd5", fontcolor=white]
+    TNCSingle [label="TNC\nSingle", fillcolor="#5b9bd5", fontcolor=white]
+    TNCShared [label="TNC\nShared", fillcolor="#5b9bd5", fontcolor=white]
+
+    // ---- Edges with nest coefficients ----
+    Choice -> Auto         [label="0.72"]
+    Choice -> NonMotorized [label="0.72"]
+    Choice -> Transit      [label="0.72"]
+    Choice -> RideHail     [label="0.36"]
+
+    Auto -> DA  [label="0.35"]
+    Auto -> SR2 [label="0.35"]
+    Auto -> SR3 [label="0.35"]
+    DA  -> DA_Free
+    DA  -> DA_Pay
+    SR2 -> SR2_Free
+    SR2 -> SR2_Pay
+    SR3 -> SR3_Free
+    SR3 -> SR3_Pay
+
+    NonMotorized -> Walk
+    NonMotorized -> Bike
+
+    Transit -> WalkTransit  [label="0.50"]
+    Transit -> DriveTransit [label="0.50"]
+    WalkTransit  -> WalkLocal
+    WalkTransit  -> WalkLRT
+    WalkTransit  -> WalkExpress
+    WalkTransit  -> WalkHeavy
+    WalkTransit  -> WalkComm
+    DriveTransit -> DriveLocal
+    DriveTransit -> DriveLRT
+    DriveTransit -> DriveExpress
+    DriveTransit -> DriveHeavy
+    DriveTransit -> DriveComm
+
+    RideHail -> Taxi
+    RideHail -> TNCSingle
+    RideHail -> TNCShared
+}
+``` -->
