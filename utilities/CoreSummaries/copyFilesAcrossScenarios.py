@@ -13,8 +13,14 @@ USAGE = r"""
   sample call with all optional arguments specified:
   python copyFilesAcrossScenarios.py ModelRuns.xlsx --dest_dir . --status_to_copy current --delete_other_run_files n
 
+  Missing OUTPUT\shapefile\network_trn_links.shp files are generated using Cube,
+  geopandas, and Wrangler, with the run's network, transit lines, and loaded transit files.
+  The converter does not create network_trn_links_long.shp.
+  Missing OUTPUT\shapefile\network_links_TAZ.csv files are generated using geopandas
+  and the standard TAZ shapefile on the M: drive.
+
 """
-import argparse, os, re, string, pathlib, shutil
+import argparse, os, re, string, pathlib, shutil, sys, tempfile
 import pandas
 import subprocess
 
@@ -108,6 +114,73 @@ RUN_SET_MODEL_PATHS = {
     'python_runner' :'M:\\Application\\Model One\\RTP2025\\python_runner_tests',
     'RTP2030StrategyEval': 'M:\\Application\\Model One\\RTP2030\\StrategyEvaluation',
 }
+
+
+def ensure_network_shapefile(source_dir):
+    output_dir = source_dir / "OUTPUT"
+    shapefile_dir = output_dir / "shapefile"
+    transit_links = shapefile_dir / "network_trn_links.shp"
+    if transit_links.is_file():
+        return
+
+    network = output_dir / "avgload5period.net"
+    linefile = source_dir / "INPUT" / "trn" / "transitLines.lin"
+    if not linefile.is_file():
+        linefile = source_dir / "trn" / "transitLines.lin"
+    loadvol_dir = output_dir / "trn"
+    for path in (network, linefile):
+        if not path.is_file():
+            raise FileNotFoundError(f"Required shapefile input does not exist: {path}")
+    for period in ("EA", "AM", "MD", "PM", "EV"):
+        if not any((loadvol_dir / f"trnlink{period}{suffix}.dbf").is_file()
+                   for suffix in ("_ALLMSA", "")):
+            raise FileNotFoundError(f"No loaded transit DBF for {period} in {loadvol_dir}")
+
+    script = (pathlib.Path(__file__).parent / ".." / "cube-to-shapefile" / "cube_to_shapefile.py").resolve()
+    command = [sys.executable, str(script), "--linefile", str(linefile),
+               "--loadvol_dir", str(loadvol_dir)]
+    crowding = output_dir / "metrics" / "transit_crowding_complete.csv"
+    if crowding.is_file():
+        command.extend(["--transit_crowding", str(crowding)])
+    else:
+        print(f"    Transit crowding file {crowding} does not exist; generating without it")
+    command.append(str(network))
+    shapefile_dir.mkdir(parents=True, exist_ok=True)
+    print(f"    Generating shapefiles for {source_dir}")
+    with tempfile.TemporaryDirectory(prefix=".cube_to_shapefile_", dir=shapefile_dir) as temporary_dir:
+        generated_dir = pathlib.Path(temporary_dir)
+        subprocess.run(command, cwd=generated_dir, check=True)
+        generated_links = generated_dir / "network_trn_links.shp"
+        for required_file in (generated_dir / "network_links.shp", generated_links):
+            if not required_file.is_file():
+                raise FileNotFoundError(f"Shapefile conversion did not create {required_file}")
+        for generated_file in generated_dir.iterdir():
+            if generated_file.is_file() and generated_file != generated_links:
+                shutil.copy2(generated_file, shapefile_dir / generated_file.name)
+        shutil.copy2(generated_links, transit_links)
+
+
+def ensure_link_taz_correspondence(source_dir):
+    shapefile_dir = source_dir / "OUTPUT" / "shapefile"
+    output = shapefile_dir / "network_links_TAZ.csv"
+    if output.is_file():
+        return
+
+    network_links = shapefile_dir / "network_links.shp"
+    if not network_links.is_file():
+        raise FileNotFoundError(f"Required link shapefile does not exist: {network_links}")
+
+    script = (pathlib.Path(__file__).parent / ".." / "geographies" /
+              "create_geography_overlays" / "correspond_link_to_TAZ.py").resolve()
+    print(f"    Generating link-to-TAZ correspondence for {source_dir}")
+    with tempfile.TemporaryDirectory(prefix=".link_to_taz_", dir=shapefile_dir) as temporary_dir:
+        generated = pathlib.Path(temporary_dir) / "network_links_TAZ.csv"
+        subprocess.run([sys.executable, str(script), str(network_links), str(generated)],
+                       cwd=shapefile_dir, check=True)
+        if not generated.is_file():
+            raise FileNotFoundError(f"Link-to-TAZ conversion did not create {generated}")
+        generated.rename(output)
+
 
 if __name__ == '__main__':
 
@@ -232,6 +305,11 @@ if __name__ == '__main__':
                 if not source_dir.exists():
                     print(f"    Source dir {source_dir} does not exist -- skipping")
                     continue
+
+                # Generate shapefiles of network output if not already created during a model run.
+                if copy_dir == "OUTPUT\\shapefile":
+                    ensure_network_shapefile(source_dir)
+                    ensure_link_taz_correspondence(source_dir)
 
                 file_suffix_list = ["csv"]
                 if copy_dir.endswith("shapefile"):
