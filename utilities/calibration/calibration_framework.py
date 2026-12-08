@@ -380,6 +380,9 @@ class CalibrationBase(ABC):
         self.write_workbook = self.config.get("general", "write_workbook", True)
         if not isinstance(self.write_workbook, bool):
             raise TypeError("general.write_workbook must be a boolean")
+        self.bats_overwrite_template = self.config.get("general", "bats_overwrite_template", False)
+        if not isinstance(self.bats_overwrite_template, bool):
+            raise TypeError("general.bats_overwrite_template must be a boolean")
         self.calib_workbook = None
         self.modeldata_sheet = None
 
@@ -491,7 +494,9 @@ class CalibrationBase(ABC):
 
         When workbook writing is disabled, no template is opened. In BATS mode,
         the populated workbook is saved under ``general.bats_workbook_output_dir``
-        (defaulting to ``<output_dir>/workbooks``), never over the source template.
+        (defaulting to ``<output_dir>/workbooks``). If
+        ``general.bats_overwrite_template`` is true, it also replaces the source
+        template.
 
         The blank template is opened via xlwings (or skipped gracefully if
         xlwings is unavailable or the file cannot be found).  Sets
@@ -807,8 +812,9 @@ class CalibrationBase(ABC):
     def save_workbook(self):
         """Save the open calibration workbook.
 
-        **BATS mode**: saves the populated workbook to :attr:`workbook_path`,
-        leaving the source template untouched. No iteration snapshot is written.
+        **BATS mode**: saves the populated workbook to :attr:`workbook_path`
+        and, if configured, also replaces the source template. No iteration
+        snapshot is written.
 
         **Model mode**: saves to both :attr:`workbook_temp` (stable
         "current" filename) and :attr:`workbook_iter` (iteration-stamped
@@ -832,6 +838,10 @@ class CalibrationBase(ABC):
                     self.logger.info(f"Saving BATS targets to: {self.workbook_path}")
                     self.calib_workbook.save(self.workbook_path)
                     self.logger.info(f"Wrote {self.workbook_path}")
+                    if self.bats_overwrite_template:
+                        self.logger.warning(f"Overwriting source workbook template: {self.workbook_blank}")
+                        self.calib_workbook.save(self.workbook_blank)
+                        self.logger.info(f"Wrote {self.workbook_blank}")
                 else:
                     self.logger.info("Saving calibration workbook to:")
                     self.logger.info(f"  Temp Workbook:      {self.workbook_temp}")

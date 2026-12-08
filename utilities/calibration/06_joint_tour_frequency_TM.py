@@ -16,6 +16,13 @@ from data_canon.codebook.ctramp import CTRAMPModeType, CTRAMPPersonType, JTFChoi
 
 class JointTourFreqCalibration(CalibrationBase):
 
+    UEC_SOURCE_RANGES = {
+        "Frequency":        ("31_Frequency", 8, 27, 51, 51),
+    }
+    # calibration workbook is ".xlsx" and uses openpyxl which is 1-based indexing for rows/columns
+    CALIBRATION_DESTINATION_RANGES = {
+        "Frequency":        ("calibration", 3, 22, 30, 30)
+    }
 
 
     def __init__(self, config_file: str | None = None):
@@ -42,6 +49,10 @@ class JointTourFreqCalibration(CalibrationBase):
             # Map value to labels for jtf_choice
             household["jtf_pattern"] = household["jtf_choice"].map(jtf_lookup)
 
+        if "hh_weight" not in household and "sampleRate" in household:
+            household["hh_weight"] = 1/household["sampleRate"]
+        else:
+             self.logger.fatal("No household weights included in the data")
 
         joint_frequency = household.pivot_table(
             index=["jtf_choice", "jtf_pattern"],
@@ -63,9 +74,11 @@ class JointTourFreqCalibration(CalibrationBase):
     def generate_outputs(self, results):
         sep = "=" * 80
         self.logger.info(f"\n{sep}\nGENERATE OUTPUTS\n{sep}")
-
-        targets = [SheetTarget("joint_frequency", "BATS 2023", 2, 1,
+        if self.bats_data:
+            targets = [SheetTarget("joint_frequency", "BATS 2023", 2, 1,
                                            "BATS2023_joint_tour_frequency.csv", (1, 1))]
+        else:
+             targets = [SheetTarget("joint_frequency", "modeldata", 2, 1, "06_joint_tour_frequency_TM.csv", (1, 1))]
 
         self.write_results_to_workbook(results, targets)
 

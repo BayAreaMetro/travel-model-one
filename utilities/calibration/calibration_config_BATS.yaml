@@ -5,7 +5,9 @@ general:
   target_dir: "M:/Development/Travel Model One/Calibration/Version 1.7/2023_BATS_Summaries/pipeline_mt_20261116/ctramp_2023"
   # CSV summaries are always written. Set false to skip Excel workbook output.
   write_workbook: true
-  # Source templates are read-only; generated BATS workbooks go to this directory.
+  # Set true to also replace the source _blank.xlsx template.
+  # Back up the template before enabling this.
+  bats_overwrite_template: true
   workbook_template_dir: "workbook_templates"
   bats_workbook_output_dir: "{target_dir}/BATS_Summaries/workbooks"
   # Not used in BATS mode: output goes to BATS_Summaries/ regardless of this

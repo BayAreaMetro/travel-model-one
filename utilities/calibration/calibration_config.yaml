@@ -45,7 +45,8 @@ calibration_04:
 
 calibration_06:
   name: Joint Tour Frequency
-  workbook_template: 06_JointTourFreq_2023
+  workbook_template: 06_JointTourFrequency_2023
+  uec_src_file: "{target_dir}/OUTPUT_{calib_iter}/UEC/JointTours.xls"
   household_data: "{target_dir}/OUTPUT_{calib_iter}/main/householdData_{iter}.csv"
 
 calibration_07:
