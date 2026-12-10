@@ -153,6 +153,7 @@ def overwrite_worksheet_data(sheet, sheet_cols, sheet_index_cols, new_data_df):
                 sheet.cell(row=row_index+2, column=col_index+1).value = row[sheet_cols[col_index]]
     return
 
+# Note: Any AQ adjustment factors or arguments are optional and only apply to AQConformity analysis_type; JM started to integrate this as the VMT adjustment step Harold outlined on pg. 5: https://mtcdrive.box.com/s/scwlos52sjofetai44us0e3bn1wxhceo
 
 if __name__ == '__main__':
     pd.options.display.width = 500 # this goes to log file
