@@ -1,4 +1,5 @@
 USAGE = """
+    JM using for debugging purposes; not part of the standard model flow.
 
     This script is run after the Travel Model and the two post-processing scripts (BetweenZonesVMT.py and CreateSpeedBinsWithinZones.job).
     Typically it is run automatically by the batch file RunPrepareEmfac.bat.

@@ -35,6 +35,7 @@ USAGE = """
              E{args.emfac_version}_{MODEL_RUN_ID}_{args.season}.xlsx  => Custom Activity File
              E{args.emfac_version}_{MODEL_RUN_ID}_{args.season}.log   => Log file
 """
+from ast import arg
 import argparse, logging, os, pathlib, re, sys
 import openpyxl
 import openpyxl.utils.dataframe
@@ -196,12 +197,18 @@ if __name__ == '__main__':
     if args.season == "all":
         for season in SEASONS: 
             output_custom_activity_file = f"E{args.emfac_version}_{MODEL_RUN_ID}_{season}{args.file_suffix}.xlsx"
+            if args.emfac_subversion is not None:
+                output_custom_activity_file = f"E{args.emfac_version}_{args.emfac_subversion}_{MODEL_RUN_ID}_{season}{args.file_suffix}.xlsx"
             output_custom_activity_file_list.append(output_custom_activity_file)
-            output_custom_activity_file_fullpath = output_custom_activity_dir
+            output_custom_activity_file_fullpath = output_custom_activity_dir / output_custom_activity_file
             log_file_name = f"E{args.emfac_version}_{MODEL_RUN_ID}_all{args.file_suffix}.log"
+            if args.emfac_subversion is not None:
+                log_file_name = f"E{args.emfac_version}_{args.emfac_subversion}_{MODEL_RUN_ID}_all{args.file_suffix}.log"
             log_file_full_path = output_custom_activity_dir / log_file_name
     else:
         output_custom_activity_file = f"E{args.emfac_version}_{MODEL_RUN_ID}_{args.season}{args.file_suffix}.xlsx"
+        if args.emfac_subversion is not None:
+            output_custom_activity_file = f"E{args.emfac_version}_{args.emfac_subversion}_{MODEL_RUN_ID}_{args.season}{args.file_suffix}.xlsx"
         output_custom_activity_file_list.append(output_custom_activity_file)
         output_custom_activity_file_fullpath = output_custom_activity_dir / output_custom_activity_file
         log_file_full_path = output_custom_activity_dir / output_custom_activity_file.replace(".xlsx",".log")
