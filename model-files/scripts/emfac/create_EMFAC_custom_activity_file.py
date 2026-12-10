@@ -100,21 +100,7 @@ COUNTY_GAI_AIRBASIN = [
     ["Sonoma",          22,                     "NC"]
 ]
 COUNTY_GAI_AIRBASIN_DF = pd.DataFrame.from_records(COUNTY_GAI_AIRBASIN, columns=['countyName', 'GAI', 'AirBasin'])
-AQ_ADJUSTMENT_FACTORS = [
-    #countyName         #GAI     #AdjustmentFactors for base year 2015
-    ["Alameda",         39,         0.97447878],
-    ["Contra Costa",    40,         1.07858030],
-    ["Marin",           41,         1.28140126],
-    ["Napa",            42,         1.33079776],
-    ["San Francisco",   43,         1.10441482],
-    ["San Mateo",       44,         0.93101458],
-    ["Santa Clara",     45,         0.99697844],
-    ["Solano",          46,         0.96634628],
-    ["Solano",          33,         0.96634628],
-    ["Sonoma",          47,         1.03322563],
-    ["Sonoma",          22,         1.03322563],
-]
-AQ_ADJUSTMENT_FACTORS_DF = pd.DataFrame.from_records(AQ_ADJUSTMENT_FACTORS, columns=['countyName', 'GAI', 'AdjustmentFactor'])
+
 
 # The Travel Model doesn't have the concept of Veh_Tech, so
 # - For the following 9 technologies, use the travel model's hourly fraction
@@ -153,8 +139,6 @@ def overwrite_worksheet_data(sheet, sheet_cols, sheet_index_cols, new_data_df):
                 sheet.cell(row=row_index+2, column=col_index+1).value = row[sheet_cols[col_index]]
     return
 
-# Note: Any AQ adjustment factors or arguments are optional and only apply to AQConformity analysis_type; JM started to integrate this as the VMT adjustment step Harold outlined on pg. 5: https://mtcdrive.box.com/s/scwlos52sjofetai44us0e3bn1wxhceo
-
 if __name__ == '__main__':
     pd.options.display.width = 500 # this goes to log file
     pd.options.display.max_columns = 100
@@ -169,7 +153,6 @@ if __name__ == '__main__':
     parser.add_argument("--sub_area",                      required=True, choices=['MPO-MTC','airbasin-SF'], help="Note: MPO_MTC==9 counties==11 subareas")
     parser.add_argument("--season",                        required=True, choices=['all','annual','summer','winter']) 
     parser.add_argument("--VMT_data_type",                 required=True, choices=['totalDailyVMT','VMTbyVehFuelType'])
-    parser.add_argument("--adjustment",                     required=False, choices=["E2021","E2025"])
     parser.add_argument("--custom_hourly_speed_fractions", action='store_true', help="For 'Custom Hourly Speed Fractions' checkbox")
     parser.add_argument("--file_suffix", default="", help="Optional suffix for output folders/files; to QA/compare against manually created versions")
 
@@ -192,9 +175,6 @@ if __name__ == '__main__':
             input_custom_activity_template = f"E{args.emfac_version}_{args.emfac_subversion}_{args.run_mode}_{args.sub_area}_{calendar_year}_annual_{args.VMT_data_type}"
             print("debug: input_custom_activity_template:", input_custom_activity_template)
 
-    if (args.analysis_type == "AQConformity") and (args.adjustment is not None):
-        input_custom_activity_template_AQ = input_custom_activity_template.replace(input_custom_activity_template.split("_",1)[0],args.adjustment)
-        print("debug: input_custom_activity_template_AQ:", input_custom_activity_template_AQ)
     if args.custom_hourly_speed_fractions:
         input_custom_activity_template = input_custom_activity_template + "_CustSpeed"
     if args.analysis_type == "SB375":
@@ -203,8 +183,7 @@ if __name__ == '__main__':
 
     # and it's in GitHub
     input_custom_activity_template_fullpath = pathlib.Path(__file__).parent / "Custom_Activity_Templates" / input_custom_activity_template
-    if (args.analysis_type == "AQConformity") and (args.adjustment is not None):
-        input_custom_activity_template_fullpath_AQ = pathlib.Path(__file__).parent / "Custom_Activity_Templates" / input_custom_activity_template_AQ
+
 
     # ================= Output custom activity file is based on Harold's convention =================
     # and it's local
@@ -234,11 +213,7 @@ if __name__ == '__main__':
         error_str = f"Custom Activity Template {input_custom_activity_template_fullpath} not found.\n"
         error_str += "These EMFAC paramaters aren't supported yet."
         raise NotImplementedError(error_str)
-    if (args.analysis_type == "AQConformity") and (args.adjustment is not None):
-        if not input_custom_activity_template_fullpath_AQ.exists():
-            error_str = f"Custom Activity Template {input_custom_activity_template_fullpath_AQ} not found.\n"
-            error_str += "These EMFAC paramaters aren't supported yet."
-            raise NotImplementedError(error_str)
+
     # ================= Create logger =================
     logger = logging.getLogger()
     logger.setLevel(logging.DEBUG)
@@ -279,6 +254,7 @@ if __name__ == '__main__':
 
     numLine_Between = len(BetweenZones_df)
     logging.info(f"  Finished reading CreateSpeedBinsBetweenZones_sums.csv; Read {numLine_Between} rows")
+    
     # strip spaces from column names
     BetweenZones_df.columns = BetweenZones_df.columns.str.replace(" ","")
     # set index columns
@@ -388,9 +364,7 @@ if __name__ == '__main__':
 
     workbook = openpyxl.load_workbook(filename=input_custom_activity_template_fullpath)
     logging.info("Workbook sheetnames: {}".format(workbook.sheetnames))
-    if (args.analysis_type == "AQConformity") and (args.adjustment is not None):
-        workbook_AQ = openpyxl.load_workbook(filename=input_custom_activity_template_fullpath_AQ)
-        logging.info("AQ workbook sheetnames: {}".format(workbook_AQ.sheetnames))
+
 
     # custom activity template is annual
     # if args.season differs, update settings
@@ -560,34 +534,6 @@ if __name__ == '__main__':
     DefaultVMT_detail_df['Modeled VMT']  = DefaultVMT_detail_df.HourlyTotalVMT * DefaultVMT_detail_df.percentVMT
     logging.debug("DefaultVMT_detail_df after merge to original dataframe (which may include vehicle/fuel types):\n{}".format(
         DefaultVMT_detail_df))
-
-    if (args.analysis_type == "AQConformity") and (args.adjustment is not None):
-        sheet_AQ = workbook_AQ[ACTIVITY_TEMPLATE_VMT_SHEETNAME[args.VMT_data_type]]
-        logging.info(f"Reading in the AQ worksheet <{ACTIVITY_TEMPLATE_VMT_SHEETNAME[args.VMT_data_type]}>")
-        AQ_VMT = sheet.values
-
-        # Column A has the first Area categorization: MPO, County or Sub-Area
-        sheet_cols = next(AQ_VMT)
-        sheet_cols = list(sheet_cols) # convert to list
-        AQ_VMT = list(AQ_VMT)
-        AQ_VMT_df = pd.DataFrame(AQ_VMT, columns=sheet_cols)
-        logging.debug("DefaultHourlyFraction_df with columns={}:\n{}".format(sheet_cols, AQ_VMT))
-
-        # first calculate EMFAC default VMT by GAI
-        AQ_VMTbyGAI_df = AQ_VMT_df[['Sub-Area','GAI','New Total VMT']].groupby(['Sub-Area','GAI'], as_index=False).sum()
-        # rename the 'New Total VMT' column to avoid confusion
-        AQ_VMTbyGAI_df.rename(columns={"New Total VMT": "AQ_VMT_GAI"}, inplace=True)
-        logging.debug("AQ_VMTbyGAI_df:\n{}".format(AQ_VMTbyGAI_df))
-
-        DefaultVMT_detail_df = pd.merge(
-        left    = DefaultVMT_df,
-        right   = AQ_VMTbyGAI_df, 
-        on      = ['Sub-Area','GAI'],
-        how     = 'left'
-    )
-        DefaultVMT_detail_df['AQ_VMT_Adj'] = DefaultVMT_detail_df['DefaultVMT_GAI']/DefaultVMT_detail_df['Modeled VMT']
-        DefaultVMT_detail_df['Modeled VMT'] = DefaultVMT_detail_df['Modeled VMT']*DefaultVMT_detail_df['AQ_VMT_Adj']
-
 
 
     # keep the relevant columns for writing to the excel file, but replace 'New Total VMT' with 'Modeled VMT'
