@@ -50,7 +50,7 @@ AUTO_OWNERSHIP_COST_INCQ2_IN_2018_DOLLARS  = 4224
 # Handle box drives in E: (e.g. for virtual machines)
 USERNAME    = os.getenv('USERNAME')
 BOX_DIR     = pathlib.Path(f"C:/Users/{USERNAME}/Box")
-if USERNAME.lower() in ['lzorn']:
+if USERNAME.lower() in ['lzorn', 'ywang']:
     BOX_DIR = pathlib.Path("E:\Box")
 
 def calculate_Affordable1_HplusT_costs(model_runs_dict: dict, args_rtp: str, 
@@ -81,6 +81,11 @@ def calculate_Affordable1_HplusT_costs(model_runs_dict: dict, args_rtp: str,
     Writes metrics_affordable1_HplusT_costs.csv with columns:
         modelrun_id
         modelrun_alias
+        modelrun_alias_baus                 BAUS modelrun alias (source for housing_cost_share_of_hh_income).
+                                            For sequential / strategy isolation runs, there are multiple travel model runs mapped to the same BAUS scenario,
+                                            e.g. "2050 Plan" and "2050 Plan minus Strategy T2" both map to the "2050 Plan" BAUS scenario - both in terms of land use inputs
+                                            and the affordability metrics which pull output from both models. In this case, on the TM side, "Alias" is "2050 Plan minus T2"
+                                            and "Alias_BAUS" is "2050 Plan", with the latter used to align inputs and shared metrics between the two models.
         BAUS_modelrun_id                    BAUS modelrun_id (source for housing_cost_share_of_hh_income)
         incQ                                one of ['1','2','3','4','all','1&2']
         total_auto_cost                     daily auto operating cost, from scenario_metrics.csv
@@ -119,6 +124,8 @@ def calculate_Affordable1_HplusT_costs(model_runs_dict: dict, args_rtp: str,
 
     # Read Housing costs input
     HOUSING_COSTS_FILE = BOX_METRICS_OUTPUT_DIR / 'metrics_affordable1_housing_cost_share_of_income.csv'
+    if my_args.StrategyEval:
+        HOUSING_COSTS_FILE = 'M:\\urban_modeling\\baus\\PBA60\\Strategy_evaluation\\metrics\\metrics_affordable1_housing_cost_share_of_income.csv'
     LOGGER.info(f"  Reading {HOUSING_COSTS_FILE}")
     housing_costs_df = pd.read_csv(HOUSING_COSTS_FILE)
     LOGGER.debug(f"  housing_costs_df (len={len(housing_costs_df),}):\n{housing_costs_df}")
@@ -143,6 +150,17 @@ def calculate_Affordable1_HplusT_costs(model_runs_dict: dict, args_rtp: str,
         '2050 Draft Blueprint':'2050 DBP',
         '2050 EIR Alt 1'      :'2050 EIR Alt1',
         '2050 EIR Alt 2'      :'2050 EIR Alt2',
+        # '2050 FBP minus H1'   :'2050 Plan',
+        # '2050 FBP minus H2'   :'2050 Plan',
+        # '2050 FBP minus H3EC4EN4':'2050 Plan',
+        # '2050 FBP minus H4'   :'2050 Plan',
+        # '2050 FBP minus H5'   :'2050 Plan',
+        # '2050 FBP minus H6'   :'2050 Plan',
+        # '2050 FBP minus H8'   :'2050 Plan',
+        # '2050 FBP minus EC1'  :'2050 Plan',
+        # '2050 FBP minus EC2'  :'2050 Plan',
+        # '2050 FBP minus EC5'  :'2050 Plan',
+        # '2050 FBP minus EC6'  :'2050 Plan',
     }, inplace=True)
     # remove 2015 No Project, 2023 DBP, and 2023 FBP
     housing_costs_df = housing_costs_df.loc[ 
@@ -168,6 +186,10 @@ def calculate_Affordable1_HplusT_costs(model_runs_dict: dict, args_rtp: str,
     for tm_runid in model_runs_dict.keys():
         if model_runs_dict[tm_runid]['run_set'] in ["IP","RTP2025_IP"]:
             model_run_dir = TM_RUN_LOCATION_IP / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] in ["NoTransit"]:
+            model_run_dir = TM_RUN_LOCATION_NOTRANSIT / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] in ["RTP2030StrategyEval"]:
+            model_run_dir = TM_RUN_LOCATION / tm_runid
         else:
             model_run_dir = TM_RUN_LOCATION_BP / tm_runid
         model_run_category = model_runs_dict[tm_runid]['category']
@@ -212,8 +234,8 @@ def calculate_Affordable1_HplusT_costs(model_runs_dict: dict, args_rtp: str,
             # https://github.com/BayAreaMetro/travel-model-one/blob/24a6ca135f4fcf71f3fdc7d310075466c23883b2/utilities/RTP/metrics/pba50_metrics.py#L229-L234
             scenario_includes_UBI = model_run_category in ['Plus','Alt1','Alt2']
         elif args_rtp == "RTP2025":
-            # Plan run includes UBI
-            scenario_includes_UBI = (model_runs_dict[tm_runid]['Alias'].find(' Plan') >= 0)
+            # Plan run includes UBI and EIR Alternatives
+            scenario_includes_UBI = (model_runs_dict[tm_runid]['Alias_BAUS'].find(' Plan') >= 0) or ((model_runs_dict[tm_runid]['Alias_BAUS'].find(' EIR') >= 0))
         LOGGER.info(f"    => scenario_includes_UBI: {scenario_includes_UBI}")
 
         if scenario_includes_UBI:
@@ -293,19 +315,19 @@ def calculate_Affordable1_HplusT_costs(model_runs_dict: dict, args_rtp: str,
         # reset index and pull alias from ModelRuns.xlsx info
         tm_scen_metrics_df.reset_index(drop=False, inplace=True)
         tm_scen_metrics_df['modelrun_alias'] = model_runs_dict[tm_runid]['Alias']
+        tm_scen_metrics_df['modelrun_alias_baus'] = model_runs_dict[tm_runid]['Alias_BAUS']
+        if model_runs_dict[tm_runid]['Alias_BAUS'] not in housing_costs_df.modelrun_alias.unique().tolist():
+            LOGGER.debug(f"modelrun_alias_baus {model_runs_dict[tm_runid]['Alias_BAUS']} not in housing_costs_df alias list {housing_costs_df.modelrun_alias.unique().tolist()}")
+            continue
         LOGGER.debug(f"  tm_scen_metrics_df:\n{tm_scen_metrics_df}")
         LOGGER.debug(f"  housing_costs_df:\n{housing_costs_df}")
-
-        if model_runs_dict[tm_runid]['Alias'] not in housing_costs_df.modelrun_alias.unique().tolist():
-            LOGGER.debug(f"modelrun_alias {model_runs_dict[tm_runid]['Alias']} not in housing_costs_df alias list {housing_costs_df.modelrun_alias.unique().tolist()}")
-            continue
 
         # join to housing costs
         tm_scen_metrics_df = pd.merge(
             left    = tm_scen_metrics_df,
-            right   = housing_costs_df,
+            right   = housing_costs_df.rename(columns={'modelrun_alias': 'modelrun_alias_baus'}),
             how     = 'left',
-            on      = ['modelrun_alias', 'incQ'],
+            on      = ['modelrun_alias_baus', 'incQ'],
             validate='one_to_one'
         )
         LOGGER.debug("  tm_scen_metrics_df:\n{}".format(tm_scen_metrics_df))
@@ -326,7 +348,7 @@ def calculate_Affordable1_HplusT_costs(model_runs_dict: dict, args_rtp: str,
     # only q1 and all incomes
     cost_detail_df = affordable_hplust_costs_df.loc[ affordable_hplust_costs_df.incQ.isin(['1','all'])].copy()
     # only cost and incomes
-    cost_detail_df = cost_detail_df[['modelrun_alias','modelrun_id','BAUS_modelrun_id','incQ',
+    cost_detail_df = cost_detail_df[['modelrun_alias','modelrun_alias_baus','modelrun_id','BAUS_modelrun_id','incQ',
                          'total_hh_inc_with_UBI',
                          'total_transit_fares_annual',
                          'total_auto_op_cost_annual','total_auto_ownership_cost_annual','total_parking_cost_annual',
@@ -341,7 +363,7 @@ def calculate_Affordable1_HplusT_costs(model_runs_dict: dict, args_rtp: str,
                          'total_auto_op_cost_annual','total_auto_ownership_cost_annual','total_parking_cost_annual'], inplace=True)
     cost_detail_df = pd.melt(
         cost_detail_df, 
-        id_vars=['modelrun_alias','modelrun_id','BAUS_modelrun_id','incQ'],
+        id_vars=['modelrun_alias','modelrun_alias_baus','modelrun_id','BAUS_modelrun_id','incQ'],
         var_name='cost_type',
         value_name='share_of_hh_income'
     )
@@ -368,6 +390,7 @@ def calculate_Affordable1_trip_costs(model_runs_dict: dict, affordable_hplust_co
     Writes metrics_affordable1_trip_costs.csv with columns:
         modelrun_id
         modelrun_alias
+        modelrun_alias_baus
       (same as metrics_affordable1_HplusT_costs.csv)
         incQ                                one of ['1','2','3','4','all','1&2']
         total_households                    total number of households, from scenario_metrics.csv
@@ -394,6 +417,10 @@ def calculate_Affordable1_trip_costs(model_runs_dict: dict, affordable_hplust_co
     for tm_runid in model_runs_dict.keys():
         if model_runs_dict[tm_runid]['run_set'] in ["IP","RTP2025_IP"]:
             model_run_dir = TM_RUN_LOCATION_IP / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] in ["NoTransit"]:
+            model_run_dir = TM_RUN_LOCATION_NOTRANSIT / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] in ["RTP2030StrategyEval"]:
+            model_run_dir = TM_RUN_LOCATION / tm_runid
         else:
             model_run_dir = TM_RUN_LOCATION_BP / tm_runid
         model_run_category = model_runs_dict[tm_runid]['category']
@@ -401,10 +428,11 @@ def calculate_Affordable1_trip_costs(model_runs_dict: dict, affordable_hplust_co
 
         # start with columns from calculate_Affordable1_HplusT_costs() filtered to this run
         trip_costs_df = affordable_hplust_costs_df.loc[ 
-            affordable_hplust_costs_df.modelrun_alias == model_runs_dict[tm_runid]['Alias']]
+            affordable_hplust_costs_df.modelrun_id == tm_runid]
         # LOGGER.debug('  trip_costs_df from affordable_hplust_costs_df:\n{}'.format(trip_costs_df))
+        trip_costs_df.to_csv(f'debug_trip_costs_df_1_{tm_runid}.csv', index=False)
         trip_costs_df = trip_costs_df[
-            ['modelrun_id','modelrun_alias','incQ','total_households',
+            ['modelrun_id','modelrun_alias','modelrun_alias_baus','incQ','total_households',
              # trips detail since we want avg per trip
              'total_auto_trips','total_transit_trips',
              # keep daily cost detail
@@ -516,6 +544,8 @@ def extract_Connected1_JobAccess(model_runs_dict: dict):
     for tm_runid in model_runs_dict.keys():
         if model_runs_dict[tm_runid]['run_set'] in ["IP","RTP2025_IP"]:
             model_run_dir = TM_RUN_LOCATION_IP / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] in ["NoTransit"]:
+            model_run_dir = TM_RUN_LOCATION_NOTRANSIT / tm_runid
         else:
             model_run_dir = TM_RUN_LOCATION_BP / tm_runid
         LOGGER.info(f"  Processing {tm_runid}")
@@ -544,13 +574,26 @@ def extract_Connected1_JobAccess(model_runs_dict: dict):
             scenario_metrics_df.metric_name.str.endswith('accessible_job_share_coc') |
             scenario_metrics_df.metric_name.str.endswith('accessible_job_share_epc18') |
             scenario_metrics_df.metric_name.str.endswith('accessible_job_share_epc22') |
-            scenario_metrics_df.metric_name.str.endswith('accessible_job_share_hra')]
+            scenario_metrics_df.metric_name.str.endswith('accessible_job_share_hra') |
+            scenario_metrics_df.metric_name.str.endswith('accessible_job_share_SanFrancisco') |
+            scenario_metrics_df.metric_name.str.endswith('accessible_job_share_SanMateo') |
+            scenario_metrics_df.metric_name.str.endswith('accessible_job_share_SantaClara') |
+            scenario_metrics_df.metric_name.str.endswith('accessible_job_share_Alameda') |
+            scenario_metrics_df.metric_name.str.endswith('accessible_job_share_ContraCosta') |
+            scenario_metrics_df.metric_name.str.endswith('accessible_job_share_Solano') |
+            scenario_metrics_df.metric_name.str.endswith('accessible_job_share_Napa') |
+            scenario_metrics_df.metric_name.str.endswith('accessible_job_share_Sonoma') |
+            scenario_metrics_df.metric_name.str.endswith('accessible_job_share_Marin') |
+            scenario_metrics_df.metric_name.str.endswith('accessible_job_share_EastBay') |
+            scenario_metrics_df.metric_name.str.endswith('accessible_job_share_NorthBay') |
+            scenario_metrics_df.metric_name.str.endswith('accessible_job_share_WestBay') |
+            scenario_metrics_df.metric_name.str.endswith('accessible_job_share_SouthBay')
+            ]
 
         # extract mode, time, person_segment
         scenario_metrics_df['mode'] = scenario_metrics_df.metric_name.str.extract(r'^([a-z]+)')
         scenario_metrics_df['time'] = scenario_metrics_df.metric_name.str.extract(r'^[a-z]+[_]([0-9]+)')
-        scenario_metrics_df['person_segment'] = scenario_metrics_df.metric_name.str.extract(r'share[_]([a-z0-9]*)$')
-        scenario_metrics_df.loc[ pd.isna(scenario_metrics_df['person_segment']), 'person_segment' ] = 'all'
+        scenario_metrics_df['person_segment'] = scenario_metrics_df['metric_name'].apply(lambda X: X.split('_share_')[-1] if '_share_' in X else 'all')
         LOGGER.debug("scenario_metrics_df:\n{}".format(scenario_metrics_df))
 
         # value is all job share
@@ -566,7 +609,7 @@ def extract_Connected1_JobAccess(model_runs_dict: dict):
         job_acc_metrics_df = pd.concat([job_acc_metrics_df, scenario_metrics_df])
 
     # write it
-    output_file = METRICS_OUTPUT_DIR / 'metrics_connected1_jobaccess.csv'
+    output_file = METRICS_OUTPUT_DIR / 'metrics_connected1_jobaccess_withCountySubregion.csv'
     job_acc_metrics_df.to_csv(output_file, index=False)
     LOGGER.info("Wrote {}".format(output_file))
 
@@ -602,6 +645,8 @@ def calculate_Connected2_crowding(model_runs_dict: dict):
     for tm_runid in model_runs_dict.keys():
         if model_runs_dict[tm_runid]['run_set'] in ["IP","RTP2025_IP"]:
             model_run_dir = TM_RUN_LOCATION_IP / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] in ["NoTransit"]:
+            model_run_dir = TM_RUN_LOCATION_NOTRANSIT / tm_runid
         else:
             model_run_dir = TM_RUN_LOCATION_BP / tm_runid
         LOGGER.info(f"  Processing {tm_runid}")
@@ -667,7 +712,7 @@ def calculate_Connected2_crowding(model_runs_dict: dict):
     all_trn_crowding_df.to_csv(output_file, index=False)
     LOGGER.info("Wrote {}".format(output_file))
 
-def calculate_Connected2_hwy_traveltimes(model_runs_dict: dict):
+def calculate_Connected2_hwy_traveltimes(model_runs_dict: dict, args_rtp: str):
     """
     Reads loaded roadway network, filtering to highway corridor links,
     as defined by METRICS_SOURCE_DIR/maj_corridors_hwy_links.csv
@@ -681,12 +726,21 @@ def calculate_Connected2_hwy_traveltimes(model_runs_dict: dict):
         modelrun_alias
         route - this is from METRICS_SOURCE_DIR/maj_corridors_hwy_links.csv
         ctimAM - congested travel time in the AM, in minutes
+        ctimPM - congested travel time in the PM, in minutes
     """
     LOGGER.info("calculate_Connected2_hwy_traveltimes()")
+
     MAJ_CORRIDORS_HWY_LINKS_FILE = METRICS_SOURCE_DIR / 'maj_corridors_hwy_links.csv'
     LOGGER.info(f"  Reading {MAJ_CORRIDORS_HWY_LINKS_FILE}")
     maj_corridors_hwy_links_df   = pd.read_csv(MAJ_CORRIDORS_HWY_LINKS_FILE)
     maj_corridors_hwy_links_df   = maj_corridors_hwy_links_df[['route','a','b']]
+    # for NoTransit analysis, also summarize PM travel time, using PM lookup
+    if args_rtp == "noTransit":
+        MAJ_CORRIDORS_HWY_LINKS_PM_FILE = METRICS_SOURCE_DIR / 'maj_corridors_hwy_links_PM.csv'
+        maj_corridors_hwy_links_pm_df   = pd.read_csv(MAJ_CORRIDORS_HWY_LINKS_PM_FILE)
+        maj_corridors_hwy_links_pm_df   = maj_corridors_hwy_links_pm_df[['route','a','b']]
+        maj_corridors_hwy_links_df = pd.concat(
+            [maj_corridors_hwy_links_df, maj_corridors_hwy_links_pm_df])
     LOGGER.debug("  maj_corridors_hwy_links_df (len={}):\n{}".format(
         len(maj_corridors_hwy_links_df), maj_corridors_hwy_links_df.head(10)))
 
@@ -694,6 +748,8 @@ def calculate_Connected2_hwy_traveltimes(model_runs_dict: dict):
     for tm_runid in model_runs_dict.keys():
         if model_runs_dict[tm_runid]['run_set'] in ["IP","RTP2025_IP"]:
             model_run_dir = TM_RUN_LOCATION_IP / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] in ["NoTransit"]:
+            model_run_dir = TM_RUN_LOCATION_NOTRANSIT / tm_runid
         else:
             model_run_dir = TM_RUN_LOCATION_BP / tm_runid
         LOGGER.info(f"  Processing {tm_runid}")
@@ -706,7 +762,7 @@ def calculate_Connected2_hwy_traveltimes(model_runs_dict: dict):
 
         # Keeping essential columns of loaded highway network: node A and B, distance, free flow time, congested time
         tm_loaded_network_df = tm_loaded_network_df.rename(columns=lambda x: x.strip())
-        tm_loaded_network_df = tm_loaded_network_df[['a','b','distance','fft','ctimAM']]
+        tm_loaded_network_df = tm_loaded_network_df[['a','b','distance','fft','ctimAM','ctimPM']]
 
         # Only keep those from maj_corridor_hwy_links
         tm_loaded_network_df = pd.merge(
@@ -717,9 +773,10 @@ def calculate_Connected2_hwy_traveltimes(model_runs_dict: dict):
         LOGGER.debug("  tm_loaded_network_df filtered to maj_corridors_hwy_links (len={}):\n{}".format(
             len(tm_loaded_network_df), tm_loaded_network_df.head(10)
         ))
+        assert len(tm_loaded_network_df) == len(maj_corridors_hwy_links_df)
 
         # groupby route and sum the congested AM time
-        corridor_times_df = tm_loaded_network_df.groupby('route').agg({'ctimAM':'sum'}).reset_index()
+        corridor_times_df = tm_loaded_network_df.groupby('route').agg({'ctimAM':'sum', 'ctimPM':'sum'}).reset_index()
         LOGGER.debug('corridor_times_df:\n{}'.format(corridor_times_df))
 
         # keep metadata
@@ -830,6 +887,10 @@ def extract_Healthy1_safety(model_runs_dict: dict, args_rtp: str):
     for tm_runid in model_runs_dict.keys():
         if model_runs_dict[tm_runid]['run_set'] in ["IP","RTP2025_IP"]:
             model_run_dir = TM_RUN_LOCATION_IP / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] == 'STIP2026':
+            model_run_dir = TM_RUN_LOCATION_STIP / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] in ["NoTransit"]:
+            model_run_dir = TM_RUN_LOCATION_NOTRANSIT / tm_runid
         else:
             model_run_dir = TM_RUN_LOCATION_BP / tm_runid
         
@@ -880,7 +941,7 @@ def extract_Healthy1_PM25(model_runs_dict: dict, args_rtp: str):
 
     Per Harold in Update emission / pollution metrics (PM2.5)
     https://app.asana.com/0/0/1206701395344040/f
-    this comes from EIR\E2021\E2021web_[modelrun_id]_winter_planning_[timestamp].xlsx
+    this comes from EIR\E2021\E2021[web?]_[modelrun_id]_winter_planning_[timestamp].xlsx
 
     Args:
         model_runs_dict (dict): contents of ModelRuns.xlsx with modelrun_id key
@@ -898,6 +959,10 @@ def extract_Healthy1_PM25(model_runs_dict: dict, args_rtp: str):
     for tm_runid in model_runs_dict.keys():
         if model_runs_dict[tm_runid]['run_set'] in ["IP","RTP2025_IP"]:
             model_run_dir = TM_RUN_LOCATION_IP / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] == 'STIP2026':
+            model_run_dir = TM_RUN_LOCATION_STIP / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] in ["NoTransit"]:
+            model_run_dir = TM_RUN_LOCATION_NOTRANSIT / tm_runid
         else:
             model_run_dir = TM_RUN_LOCATION_BP / tm_runid
 
@@ -905,9 +970,14 @@ def extract_Healthy1_PM25(model_runs_dict: dict, args_rtp: str):
         emfac2021_dir = model_run_dir / "OUTPUT/emfac/EIR/E2021"
         emfac2021_winter_planning_files = sorted(emfac2021_dir.glob(f"E2021web_{tm_runid}_winter_planning_*.xlsx"))
         if len(emfac2021_winter_planning_files) != 1:
-            LOGGER.info(f"  {tm_runid} Found 0 or 2+ emfac2021_winter_planning_files: {emfac2021_winter_planning_files}")
-            LOGGER.info("    Skipping...")
-            continue
+            LOGGER.info(f"  {tm_runid} Found 0 or 2+ emfac2021web_winter_planning_files: {emfac2021_winter_planning_files}")
+
+             # try non-web
+            emfac2021_winter_planning_files = sorted(emfac2021_dir.glob(f"E2021_{tm_runid}_winter_planning_*.xlsx"))
+            if len(emfac2021_winter_planning_files) != 1:
+                LOGGER.info(f"  {tm_runid} Found 0 or 2+ emfac2021_winter_planning_files: {emfac2021_winter_planning_files}")
+                LOGGER.info("    Skipping...")
+                continue
         LOGGER.info(f"  Reading {tm_runid} emfac2021_winter_planning_file:")
         LOGGER.info(f"    {emfac2021_winter_planning_files[0]}")
         emfac2021_winter_df = pd.read_excel(emfac2021_winter_planning_files[0], sheet_name="Total MTC")
@@ -945,7 +1015,7 @@ def extract_Healthy2_CO2_Emissions(model_runs_dict: dict, args_rtp: str):
 
     Per Harold in Update emission / pollution metrics (PM2.5)
     https://app.asana.com/0/0/1206701395344040/f
-    this comes from EIR\E2021\E2021web_[modelrun_id]_annual_planning_[timestamp].xlsx
+    this comes from EIR\E2021\E2021[web?]_[modelrun_id]_annual_planning_[timestamp].xlsx
 
     Args:
         model_runs_dict (dict): contents of ModelRuns.xlsx with modelrun_id key
@@ -966,6 +1036,10 @@ def extract_Healthy2_CO2_Emissions(model_runs_dict: dict, args_rtp: str):
     for tm_runid in model_runs_dict.keys():
         if model_runs_dict[tm_runid]['run_set'] in ["IP","RTP2025_IP"]:
             model_run_dir = TM_RUN_LOCATION_IP / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] == 'STIP2026':
+            model_run_dir = TM_RUN_LOCATION_STIP / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] in ["NoTransit"]:
+            model_run_dir = TM_RUN_LOCATION_NOTRANSIT / tm_runid
         else:
             model_run_dir = TM_RUN_LOCATION_BP / tm_runid
 
@@ -982,9 +1056,14 @@ def extract_Healthy2_CO2_Emissions(model_runs_dict: dict, args_rtp: str):
         emfac2021_dir = model_run_dir / "OUTPUT/emfac/EIR/E2021"
         emfac2021_annual_planning_files = sorted(emfac2021_dir.glob(f"E2021web_{tm_runid}_annual_planning_*.xlsx"))
         if len(emfac2021_annual_planning_files) != 1:
-            LOGGER.info(f"  {tm_runid} Found 0 or 2+ emfac2021_annual_planning_files: {emfac2021_annual_planning_files}")
-            LOGGER.info("    Skipping...")
-            continue
+            LOGGER.info(f"  {tm_runid} Found 0 or 2+ emfac2021web_annual_planning_files: {emfac2021_annual_planning_files}")
+
+            # try non-web
+            emfac2021_annual_planning_files = sorted(emfac2021_dir.glob(f"E2021_{tm_runid}_annual_planning_*.xlsx"))
+            if len(emfac2021_annual_planning_files) != 1:
+                LOGGER.info(f"  {tm_runid} Found 0 or 2+ emfac2021_annual_planning_files: {emfac2021_annual_planning_files}")
+                LOGGER.info("    Skipping...")
+                continue
         LOGGER.info(f"  Reading {tm_runid} emfac2021_annual_planning_file:")
         LOGGER.info(f"    {emfac2021_annual_planning_files[0]}")
         emfac2021_annual_df = pd.read_excel(emfac2021_annual_planning_files[0], sheet_name="Total MTC")
@@ -1036,6 +1115,10 @@ def calculate_Healthy2_commutemodeshare(model_runs_dict: dict, args_rtp: str):
     for tm_runid in model_runs_dict.keys():
         if model_runs_dict[tm_runid]['run_set'] in ["IP","RTP2025_IP"]:
             model_run_dir = TM_RUN_LOCATION_IP / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] == 'STIP2026':
+            model_run_dir = TM_RUN_LOCATION_STIP / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] in ["NoTransit"]:
+            model_run_dir = TM_RUN_LOCATION_NOTRANSIT / tm_runid
         else:
             model_run_dir = TM_RUN_LOCATION_BP / tm_runid
         
@@ -1120,6 +1203,10 @@ def calculate_Vibrant1_mean_commute(model_runs_dict: dict):
     for tm_runid in model_runs_dict.keys():
         if model_runs_dict[tm_runid]['run_set'] in ["IP","RTP2025_IP"]:
             model_run_dir = TM_RUN_LOCATION_IP / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] == 'STIP2026':
+            model_run_dir = TM_RUN_LOCATION_STIP / tm_runid
+        elif model_runs_dict[tm_runid]['run_set'] in ["NoTransit"]:
+            model_run_dir = TM_RUN_LOCATION_NOTRANSIT / tm_runid
         else:
             model_run_dir = TM_RUN_LOCATION_BP / tm_runid
         
@@ -1159,8 +1246,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(
         description = USAGE,
         formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('rtp', type=str, choices=['RTP2021','RTP2025'])
+    parser.add_argument('rtp', type=str, choices=['RTP2021','RTP2025', 'STIP2026', 'noTransit'], help='RTP to process')
     parser.add_argument('--sequence', type=str, help='If passed, analayzing a run sequence')
+    parser.add_argument('--StrategyEval', action='store_true', help='If passed, analayzing RTP2030 Strategy Evaluation runs using RTP2025 methodology')
     parser.add_argument('--test', action='store_true', help='If passed, writes output to cwd instead of METRICS_OUTPUT_DIR')
     parser.add_argument('--only', required=False, choices=['affordable','connected','diverse','growth','healthy','vibrant'], 
                         help='To only run one metric set')
@@ -1198,12 +1286,34 @@ if __name__ == '__main__':
             INTERMEDIATE_METRICS_SOURCE_DIR  = METRICS_BOX_DIR # These aren't really "intermediate"
             BOX_METRICS_OUTPUT_DIR           = METRICS_BOX_DIR
             METRICS_OUTPUT_DIR               = BOX_METRICS_OUTPUT_DIR
+        if my_args.StrategyEval:
+            TM_RUN_LOCATION                  = pathlib.Path(f"M:\\Application\\Model One\\RTP2030\\StrategyEvaluation")
+            MODELRUNS_XLSX                   = TM_RUN_LOCATION / 'ModelRuns_PBA60_StrategyEvaluation.xlsx'
+            METRICS_BOX_DIR                  = TM_RUN_LOCATION / "across_runs"
+            # use the same inputs
+            METRICS_SOURCE_DIR               = BOX_DIR / "Plan Bay Area 2050+" / "Performance and Equity" / "Plan Performance" / "Equity_Performance_Metrics" / "Final_Blueprint" / "metrics_input_files"
+            INTERMEDIATE_METRICS_SOURCE_DIR  = METRICS_BOX_DIR # These aren't really "intermediate"
+            BOX_METRICS_OUTPUT_DIR           = METRICS_BOX_DIR
+            METRICS_OUTPUT_DIR               = BOX_METRICS_OUTPUT_DIR
         else:
             METRICS_BOX_DIR                  = BOX_DIR / "Plan Bay Area 2050+" / "Performance and Equity" / "Plan Performance" / "Equity_Performance_Metrics" / "Final_Blueprint"
             METRICS_SOURCE_DIR               = METRICS_BOX_DIR / "metrics_input_files"
             INTERMEDIATE_METRICS_SOURCE_DIR  = METRICS_BOX_DIR # These aren't really "intermediate"
             BOX_METRICS_OUTPUT_DIR           = METRICS_BOX_DIR
             METRICS_OUTPUT_DIR               = BOX_METRICS_OUTPUT_DIR
+    elif my_args.rtp == 'noTransit':
+        TM_RUN_LOCATION_NOTRANSIT        = pathlib.Path(f"M:/Application/Model One/RTP2025/noTransit_scenario")
+        TM_RUN_LOCATION_IP               = pathlib.Path(f"M:/Application/Model One/RTP2025/IncrementalProgress")
+        METRICS_BOX_DIR                  = TM_RUN_LOCATION_NOTRANSIT / "across_runs_noTransit"
+        METRICS_SOURCE_DIR               = BOX_DIR / "Plan Bay Area 2050+" / "Performance and Equity" / "Plan Performance" / "Equity_Performance_Metrics" / "Final_Blueprint" / "metrics_input_files"
+        METRICS_OUTPUT_DIR               = METRICS_BOX_DIR
+        MODELRUNS_XLSX                   = METRICS_BOX_DIR / "ModelRuns_noTransit.xlsx"
+    elif my_args.rtp == 'STIP2026':
+        TM_RUN_LOCATION_STIP               = pathlib.Path(f"M:/Application/Model One/STIP2026")
+        METRICS_BOX_DIR                  = TM_RUN_LOCATION_STIP / "across_STP_00_union"
+        METRICS_OUTPUT_DIR               = METRICS_BOX_DIR
+        MODELRUNS_XLSX                     = METRICS_BOX_DIR / "ModelRuns.xlsx"
+
 
     #### Test Mode ################################################################################################################
     # test mode -- write output here
@@ -1237,14 +1347,18 @@ if __name__ == '__main__':
 
     #### Read ModelRuns.xlsx ######################################################################################################
     model_runs_df = pd.read_excel(MODELRUNS_XLSX)
+    print(MODELRUNS_XLSX)
     # we only care about these columns
-    MODELRUNS_COLUMNS = ['directory','year','run_set','category','status','Alias']
+    MODELRUNS_COLUMNS = ['directory','year','run_set','category','status','Alias','Alias_BAUS']
     if my_args.rtp == 'RTP2025': MODELRUNS_COLUMNS = MODELRUNS_COLUMNS + ['description']
+    if my_args.rtp == 'STIP2026': MODELRUNS_COLUMNS = MODELRUNS_COLUMNS + ['tmversion']
     model_runs_df = model_runs_df[MODELRUNS_COLUMNS]
     if not my_args.sequence:
         # select current runs with Alias
         model_runs_df = model_runs_df.loc[ model_runs_df.status == 'current' ]
-        model_runs_df = model_runs_df.loc[ pd.notna(model_runs_df.Alias) ]
+        model_runs_df = model_runs_df.loc[ pd.notna(model_runs_df.Alias) & pd.notna(model_runs_df.Alias_BAUS) ]
+    model_runs_df['Alias'] = model_runs_df['Alias'].astype(str)
+    model_runs_df['Alias_BAUS'] = model_runs_df['Alias_BAUS'].astype(str)
 
     if my_args.rtp == 'RTP2021':
         # for RTP2021, select base year (pre 2025) and horizon year (2050)
@@ -1262,6 +1376,10 @@ if __name__ == '__main__':
     #### Calculate/pull metrics ###################################################################################################
     # Note: These methods iterate through all the relevant runs and output the metrics results
 
+    if (my_args.rtp == 'STIP2026') & (my_args.only != 'healthy'):
+        LOGGER.info("For STIP2026, only Healthy metrics are implemented. Exiting.")
+        sys.exit()
+
     # Affordable
     if ((my_args.only == None) or (my_args.only == 'affordable')) and not my_args.sequence:
         affordable_hplust_costs_df = calculate_Affordable1_HplusT_costs(model_runs_dict, my_args.rtp, BOX_METRICS_OUTPUT_DIR)
@@ -1270,7 +1388,7 @@ if __name__ == '__main__':
     # Connected
     if (my_args.only == None) or (my_args.only == 'connected'):
         extract_Connected1_JobAccess(model_runs_dict)
-        calculate_Connected2_hwy_traveltimes(model_runs_dict)
+        calculate_Connected2_hwy_traveltimes(model_runs_dict, my_args.rtp)
         calculate_Connected2_crowding(model_runs_dict)
         # don't bother for RTP2025; this script doesn't add anything
         if my_args.rtp == "RTP2021":
@@ -1281,7 +1399,11 @@ if __name__ == '__main__':
         extract_Healthy1_safety(model_runs_dict, my_args.rtp)
         extract_Healthy1_PM25(model_runs_dict, my_args.rtp)
         extract_Healthy2_CO2_Emissions(model_runs_dict, my_args.rtp)
-        calculate_Healthy2_commutemodeshare(model_runs_dict, my_args.rtp)
+        if my_args.rtp == 'STP2026':
+            LOGGER.info("For STIP2026, skip commutemodeshare. Exiting.")
+            sys.exit()
+        else:
+            calculate_Healthy2_commutemodeshare(model_runs_dict, my_args.rtp)
 
     # Vibrant
     if (my_args.only == None) or (my_args.only == 'vibrant'):

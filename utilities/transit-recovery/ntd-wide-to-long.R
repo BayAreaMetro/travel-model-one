@@ -9,7 +9,7 @@
 # Input:
 #  1) NTD monthly data spreadsheet downloaded from the NTD website 
 #     (https://www.transit.dot.gov/ntd/data-product/monthly-module-raw-data-release)
-#     and saved tonational-transit-database > Source 
+#     and saved to national-transit-database > Source 
 #     (https://mtcdrive.box.com/s/786348kj1u364225mxfylklq0pt8yeay)
 #
 #  2) MonthlyToTypicalWeekdayRidership.xlsx
@@ -22,7 +22,7 @@
 #     NTD's Common.Agency.Name and NTD.mode (i.e. MB, CB, etc)
 #
 # Output:
-#  1) NTD_long_[UPT,VRH,RVM].rdata (https://mtcdrive.box.com/v/national-transit-database)
+#  1) NTD_long_[UPT,VRH,VRM].rdata (https://mtcdrive.box.com/v/national-transit-database)
 #     which is consumed by SanFranciscoBayArea_NationalTransitDatabase.twb and published to
 #     https://public.tableau.com/views/SanFranciscoBayArea_NationalTransitDatabase/Navigation
 #
@@ -63,7 +63,7 @@ BayArea_UZAs = c(
 
 BOX_DIR          <- "E:\\Box"
 WORKING_DIR      <- file.path(BOX_DIR, "Modeling and Surveys", "Share Data", "national-transit-database")
-INPUT_WORKBOOK   <- file.path(WORKING_DIR, "Source", "August 2024 Complete Monthly Ridership (with adjustments and estimates)_241002.xlsx")
+INPUT_WORKBOOK   <- file.path(WORKING_DIR, "Source", "June 2026 Complete Monthly Ridership (with adjustments and estimates)_260803.xlsx")
 INPUT_WORKSHEETS <- c("VRM","VRH","UPT") # vehicle route miles, vehicle route hours, unlinked passenger trips
 INPUT_AGENCY_CSV <- file.path(WORKING_DIR, "AgencyToCommonAgencyName.csv")
 INPUT_UPT_MONTHLY_TO_DAILY <- file.path(WORKING_DIR, "MonthlyToTypicalWeekdayRidership.xlsx")
@@ -163,8 +163,10 @@ for (worksheet in INPUT_WORKSHEETS) {
   if (worksheet=="UPT") {
     NTD_long_df <- left_join(NTD_long_df, upt_monthly_to_daily_df)
     stopifnot(nrow(filter(NTD_long_df, is.na("Monthly_To_Typical_Weekday")))==0)
+    stopifnot(nrow(filter(NTD_long_df, is.na("Monthly_To_Typical_Weekend")))==0)
     NTD_long_df <- mutate(NTD_long_df,
-                          average_daily = !!as.symbol(worksheet) * Monthly_To_Typical_Weekday)
+                          average_daily = !!as.symbol(worksheet) * Monthly_To_Typical_Weekday,
+                          average_weekend = !!as.symbol(worksheet) * Monthly_To_Typical_Weekend)
   } else {
     # add very simple average daily
     NTD_long_df <- mutate(NTD_long_df,
@@ -288,8 +290,13 @@ NTD_model_df <- mutate(NTD_model_df,
   `Transit Mode Name` = ifelse(is.na(`Transit Mode Name`), `Transit Mode Name backup`, `Transit Mode Name`),
   `Mode Category`     = ifelse(is.na(`Mode Category`),     `Mode Category backup`,     `Mode Category`)
 )
+options(width=200)
+missing_mode <- filter(NTD_model_df, is.na(`Transit Mode`))
+if (nrow(missing_mode) > 0) {
+  print(missing_mode)
+}
 # verify we've solved it -- no more undefined transit modes
-stopifnot(nrow(filter(NTD_model_df, is.na(`Transit Mode`)))==0)
+stopifnot(nrow(missing_mode)==0)
 # remove backup cols
 NTD_model_df <- select(NTD_model_df, 
   -`Mode backup`, -`Transit Mode backup`, -`Transit Mode Name backup`, -`Mode Category backup`)
