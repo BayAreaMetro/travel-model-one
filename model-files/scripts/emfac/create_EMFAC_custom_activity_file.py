@@ -192,7 +192,7 @@ if __name__ == '__main__':
             input_custom_activity_template = f"E{args.emfac_version}_{args.emfac_subversion}_{args.run_mode}_{args.sub_area}_{calendar_year}_annual_{args.VMT_data_type}"
             print("debug: input_custom_activity_template:", input_custom_activity_template)
 
-    if args.analysis_type == "AQConformity":
+    if (args.analysis_type == "AQConformity") and (args.adjustment is not None):
         input_custom_activity_template_AQ = input_custom_activity_template.replace(input_custom_activity_template.split("_",1)[0],args.adjustment)
         print("debug: input_custom_activity_template_AQ:", input_custom_activity_template_AQ)
     if args.custom_hourly_speed_fractions:
@@ -203,7 +203,7 @@ if __name__ == '__main__':
 
     # and it's in GitHub
     input_custom_activity_template_fullpath = pathlib.Path(__file__).parent / "Custom_Activity_Templates" / input_custom_activity_template
-    if args.analysis_type == "AQConformity":
+    if (args.analysis_type == "AQConformity") and (args.adjustment is not None):
         input_custom_activity_template_fullpath_AQ = pathlib.Path(__file__).parent / "Custom_Activity_Templates" / input_custom_activity_template_AQ
 
     # ================= Output custom activity file is based on Harold's convention =================
@@ -234,7 +234,7 @@ if __name__ == '__main__':
         error_str = f"Custom Activity Template {input_custom_activity_template_fullpath} not found.\n"
         error_str += "These EMFAC paramaters aren't supported yet."
         raise NotImplementedError(error_str)
-    if args.analysis_type == "AQConformity":
+    if (args.analysis_type == "AQConformity") and (args.adjustment is not None):
         if not input_custom_activity_template_fullpath_AQ.exists():
             error_str = f"Custom Activity Template {input_custom_activity_template_fullpath_AQ} not found.\n"
             error_str += "These EMFAC paramaters aren't supported yet."
@@ -388,9 +388,9 @@ if __name__ == '__main__':
 
     workbook = openpyxl.load_workbook(filename=input_custom_activity_template_fullpath)
     logging.info("Workbook sheetnames: {}".format(workbook.sheetnames))
-    if args.analysis_type == "AQConformity":
+    if (args.analysis_type == "AQConformity") and (args.adjustment is not None):
         workbook_AQ = openpyxl.load_workbook(filename=input_custom_activity_template_fullpath_AQ)
-        logging.info("AQ workbook sheetnames: {}".format(workbook.sheetnames))
+        logging.info("AQ workbook sheetnames: {}".format(workbook_AQ.sheetnames))
 
     # custom activity template is annual
     # if args.season differs, update settings
@@ -561,7 +561,7 @@ if __name__ == '__main__':
     logging.debug("DefaultVMT_detail_df after merge to original dataframe (which may include vehicle/fuel types):\n{}".format(
         DefaultVMT_detail_df))
 
-    if args.analysis_type == "AQConformity":
+    if (args.analysis_type == "AQConformity") and (args.adjustment is not None):
         sheet_AQ = workbook_AQ[ACTIVITY_TEMPLATE_VMT_SHEETNAME[args.VMT_data_type]]
         logging.info(f"Reading in the AQ worksheet <{ACTIVITY_TEMPLATE_VMT_SHEETNAME[args.VMT_data_type]}>")
         AQ_VMT = sheet.values
