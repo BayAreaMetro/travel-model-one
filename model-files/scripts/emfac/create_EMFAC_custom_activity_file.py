@@ -162,7 +162,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=USAGE, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--analysis_type",                 required=True, choices=['SB375','EIR','AQConformity'],
                         help="IF SB375 passed, assume 'Generate SB375 Template' is true")
-    parser.add_argument("--emfac_version",                 required=True, choices=['2014','2017','2021','2025'])
+    parser.add_argument("--emfac_version",                 required=True, choices=['2014','2017','2021','2025','2025Y'])
+    parser.add_argument("--emfac_subversion",              required=False, choices=["v2.1.1"])
     parser.add_argument("--run_mode",                      required=True, choices=['emissions','emissions-rates'])
     parser.add_argument("--sub_area",                      required=True, choices=['MPO-MTC','airbasin-SF'], help="Note: MPO_MTC==9 counties==11 subareas")
     parser.add_argument("--season",                        required=True, choices=['all','annual','summer','winter']) 
@@ -183,8 +184,16 @@ if __name__ == '__main__':
     input_custom_activity_template = f"E{args.emfac_version}_{args.run_mode}_{args.sub_area}_{calendar_year}_annual_{args.VMT_data_type}"
 
     # store true are optional add-ins
+    if args.emfac_version == '2025':
+        if args.emfac_subversion is None:
+            raise ValueError("emfac_subversion must be specified for EMFAC 2025")
+        elif args.emfac_subversion is not None:
+            input_custom_activity_template = f"E{args.emfac_version}_{args.emfac_subversion}_{args.run_mode}_{args.sub_area}_{calendar_year}_annual_{args.VMT_data_type}"
+            print("debug: input_custom_activity_template:", input_custom_activity_template)
+
     if args.analysis_type == "AQConformity":
         input_custom_activity_template_AQ = input_custom_activity_template.replace(input_custom_activity_template.split("_",1)[0],args.adjustment)
+        print("debug: input_custom_activity_template_AQ:", input_custom_activity_template_AQ)
     if args.custom_hourly_speed_fractions:
         input_custom_activity_template = input_custom_activity_template + "_CustSpeed"
     if args.analysis_type == "SB375":
