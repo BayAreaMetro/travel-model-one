@@ -1,16 +1,28 @@
 [//3]: # (### Coordinated Daily Activity Pattern)
 
+| | |
+|--|----|
+|**Number of Models:**| One |
+|**Decision-Making Unit:**| Households |
+|**Model Form:**| Multinomial Logit|
+|**Alternatives:**| Depending on size of household, up to 243 ($3^n$ where $n$ is size of household, up to 5) <br> 3 (one-person households)<br>9 (two-person households)<br>27 (three-person households) <br> 81 (four-person households) <br> 243 (five-person households)|
+: {.modelmeta}
+
+<!-- Note: Previous documentation state that the max amount of alternatives is 363 which is the summation of 3^n but I think the max alternative is 3^5 -->
+
 The coordinated daily activity pattern model predicts the choice of daily activity pattern (DAP) for each member in the household. The DAP is categorized into three types:
 
 - Mandatory: the person engages in at least one out-of-home mandatory activity, work, university, or school. The mandatory pattern may also include non-mandatory activities
 - Non-mandatory: the person engages in only maintenance and discretionary tours, which do not contain any mandatory activities
 - Home: the person does not travel outside the home
 
+The choice of DAP is represented as a decision for the household between combination of patterns of individual members. 
+
 Calibration of the coordinate daily activity pattern model focused on matching the observed frequency distribution of DAP for each person type. The calibration targets were developed using BATS 2023 data. 
 
 BATS 2023 data was underreporting tours for people under 18 due to proxy reporting so targets from the previous calibration were used for those person types. 
 
-<Include table of BATS 2023 and previous targets>
+<!-- Include table of BATS 2023 and previous targets -->
 
 ```{python}
 from calib_report import tables, figures, config
@@ -54,4 +66,116 @@ tables.to_quarto(bats_table)
 adjusted_summary = cdap.blend_summaries(bats_summary, chts_summary)
 adjusted_table = cdap.format_cdap_table(adjusted_summary, as_share=True)
 tables.to_quarto(adjusted_table)
+```
+
+```{python}
+#| label: fig-cdap-observed-stacked
+#| fig-cap: "Observed Daily Activity Pattern Shares by Person Type"
+
+import matplotlib.pyplot as plt
+from matplotlib.ticker import PercentFormatter
+import numpy as np
+import pandas as pd
+
+pattern_order = ["M", "N", "H"]
+pattern_labels = {
+    "M": "Mandatory",
+    "N": "Non-mandatory",
+    "H": "Home",
+}
+pattern_colors = {
+    "M": "#4C78A8",
+    "N": "#F58518",
+    "H": "#54A24B",
+}
+
+def cdap_shares(summary):
+    shares = summary.div(summary.sum(axis=1), axis=0).fillna(0)
+    return shares.reindex(columns=pattern_order, fill_value=0)
+
+
+chts_shares = cdap_shares(chts_summary)
+bats_shares = cdap_shares(bats_summary)
+
+person_types = list(dict.fromkeys(
+    list(bats_shares.index) + list(chts_shares.index)
+))
+
+chts_shares = chts_shares.reindex(person_types, fill_value=0)
+bats_shares = bats_shares.reindex(person_types, fill_value=0)
+
+x = np.arange(len(person_types))
+width = 0.38
+bar_offset = 0.22
+
+fig, ax = plt.subplots(figsize=(14, 7), constrained_layout=False)
+
+for offset, shares, source in [
+    (bar_offset, bats_shares, "BATS 2023"),
+    (-bar_offset, chts_shares, "CHTS"),
+]:
+    bottom = np.zeros(len(person_types))
+
+    for pattern in pattern_order:
+        values = shares[pattern].to_numpy()
+
+        ax.bar(
+            x + offset,
+            values,
+            width,
+            bottom=bottom,
+            color=pattern_colors[pattern],
+            label=pattern_labels[pattern] if source == "CHTS" else None,
+        )
+
+        for index, (value, start) in enumerate(zip(values, bottom)):
+            if value >= 0.03:
+                ax.text(
+                    x[index] + offset,
+                    start + value / 2,
+                    f"{value:.0%}",
+                    ha="center",
+                    va="center",
+                    fontsize=8,
+                    color="white",
+                    fontweight="bold",
+                )
+
+        bottom += values
+
+# Add source labels above each pair of bars.
+for index in range(len(person_types)):
+    ax.text(
+        x[index] - bar_offset,
+        1.02,
+        "CHTS\n(2012)",
+        ha="center",
+        va="bottom",
+        fontsize=8,
+        fontweight="bold",
+    )
+    ax.text(
+        x[index] + bar_offset,
+        1.02,
+        "BATS\n(2023)",
+        ha="center",
+        va="bottom",
+        fontsize=8,
+        fontweight="bold",
+    )
+
+ax.set_title("Observed Daily Activity Pattern Shares")
+ax.set_ylabel("Share of persons")
+ax.yaxis.set_major_formatter(PercentFormatter(1.0))
+ax.set_ylim(0, 1.08)
+ax.set_xticks(x)
+ax.set_xticklabels(person_types, rotation=35, ha="right")
+ax.grid(axis="y", alpha=0.25)
+ax.set_axisbelow(True)
+ax.legend(title="Activity pattern", loc="center left", bbox_to_anchor=(1.02, 0.5))
+
+fig.subplots_adjust(right = 0.82)
+
+plt.show()
+
 ```

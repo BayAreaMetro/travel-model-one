@@ -1,5 +1,14 @@
 [//4]: # (### Non-Mandatory Destination Choice)
 
+| | |
+|--|----|
+|**Number of Models:**| Eight (escort w/ kids, escort w/o kids, shopping, maintenance, social, discretionary, work-based)|
+|**Decision-Making Unit:**| Joint tours, individual non-mandatory tours, and work-based sub-tours |
+|**Model Form:**| Multinomial Logit|
+|**Alternatives:**| 30 importance-sampled from approximately 4352 = 1454 zones x 3 walk-transit proximity subzones|
+: {.modelmeta}
+
+
 The non-mandatory tour destination models operate similar to the Usual Work and School Location choice model. The main procedural difference between the models is the usual work and school location choice model selects the usual locationn of the mandatory activity regardless if the activity is undertaken during the travel day, while the non-mandatory tour destination choice model selects the location for an actiivity that has already been generated. 
 
 Calibration for the Non-Mandatoryy Destination Choice model focused on matching the observed tour length frequency distributions from the household survey. The match required adjusting the piecewise linear distance term in the untiltiy function. Tour length frequency distributions were grouped by tour primary purpose. 
@@ -21,58 +30,43 @@ bats_file = config.BATS_DIR / "BATS2023_TLFD.csv"
 ```{python}
 #| label: fig-escort-tlfd
 #| fig-cap: Escort Tour Length Frequency Distributions
-#| fig-subcap: 
-#|  - "CHTS 2012"
-#|  - "BATS2023"
+
 
 nonwork_dest.plot_tlfd(
-    chts_file,
+    bats_file,
     "escort",
     "Percent of Tours",
-    chts_source = True
+    "BATS 2023",
+    chts_file,
+    additional_label = "CHTS 2012",
+    chts_source = True,
+    title = "Escort",
+    additional_first=True
 )
 
-nonwork_dest.plot_tlfd(
-    bats_file,
-    "escort",
-    "Percent of Tours"
-)
 ```
-```{python}
-#| label: fig-shop-tlfd
-#| fig-cap: Shop Tour Length Frequency Distributions
-nonwork_dest.plot_tlfd(
-    bats_file,
-    "shop",
-    "Percent of Tours"
-)
-```
+
 ```{python}
 #| label: fig-maint-tlfd
 #| fig-cap: Maintenance Tour Length Frequency Distributions
+
+## CHTS does not has as detailed trip purposes so for comparison, we are looking only at escort, maintenance, discretionary, and atwork
+## BATS Purposes will be consolidated into those categories
+## Shop + Maintenance = Maintenance
+
 nonwork_dest.plot_tlfd(
     bats_file,
-    "maintenance",
-    "Percent of Tours"
+    ["shop", "maintenance"],
+    "Percent of Tours",
+    "BATS 2023",
+    chts_file,
+    additional_purpose = "maintenance",
+    additional_label = "CHTS 2012",
+    additional_first=True,
+    chts_source = True,
+    title = "Maintenance"
 )
-```
-```{python}
-#| label: fig-eatout-tlfd
-#| fig-cap: Eating Out Tour Length Frequency Distributions
-nonwork_dest.plot_tlfd(
-    bats_file,
-    "eatout",
-    "Percent of Tours"
-)
-```
-```{python}
-#| label: fig-visit-tlfd
-#| fig-cap: Visit Tour Length Frequency Distributions
-nonwork_dest.plot_tlfd(
-    bats_file,
-    "visit",
-    "Percent of Tours"
-)
+
 ```
 
 ```{python}
@@ -80,8 +74,15 @@ nonwork_dest.plot_tlfd(
 #| fig-cap: Discretionary Tour Length Frequeny Distributions
 nonwork_dest.plot_tlfd(
     bats_file,
+    ["eatout", "visit", "discretionary"],
+    "Percent of Tours",
+    "BATS 2023",
+    chts_file,
     "discretionary",
-    "Percent of Tours"
+    additional_label = "CHTS 2012",
+    additional_first=True,
+    chts_source = True,
+    title = "Discretionary"
 )
 ```
 ```{python}
@@ -90,7 +91,34 @@ nonwork_dest.plot_tlfd(
 nonwork_dest.plot_tlfd(
     bats_file,
     "atwork",
+    "Percent of Tours",
+    "BATS 2023",
+    chts_file,
+    additional_label = "CHTS 2012",
+    additional_first=True,
+    chts_source = True,
+    title = "At Work"
+    )
+
+```
+
+```{python}
+#| label: fig-eatout-tlfd
+#| fig-cap: Eating Out Tour Length Frequency Distributions
+nonwork_dest.plot_tlfd(
+    bats_file,
+    "eatout",
+    "Percent of Tours",
+    "BATS 2023",
+)
+```
+
+```{python}
+#| label: fig-visit-tlfd
+#| fig-cap: Visit Tour Length Frequency Distributions
+nonwork_dest.plot_tlfd(
+    bats_file,
+    "visit",
     "Percent of Tours"
 )
-
 ```

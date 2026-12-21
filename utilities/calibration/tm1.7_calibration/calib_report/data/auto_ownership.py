@@ -39,18 +39,32 @@ CATEGORY_LABELS = {
 }
 
 
-def fetch_acs_ownership() -> pd.DataFrame:
+def fetch_acs_ownership(
+        year: int = 2023,
+        dataset: str = "acs1"
+) -> pd.DataFrame:
     """Fetch ACS B08201 vehicle-availability data for Bay Area counties.
 
     Reads the Census API key from the ``CENSUS_KEY`` environment variable.
+
+    Args:
+        year: ACS release year, defaulting to 2023. For five-year estimates, 
+            this is the ending year; 2016 represents 2012-2016
+        datasest: ACS dataset: ``"acs1"`` for one-year estimates (default) 
+            or ``"acs5"`` for five-year estimates.
 
     Returns:
         pandas.DataFrame: Raw ACS 1-Year (2023) response for the nine Bay Area
         counties, with the API's header row used as column names.
 
     Raises:
+        ValueError: If dataset is not ``"acs1"`` or ``"acs5"``.
         requests.HTTPError: If the Census API request fails.
     """
+
+    if dataset not in {"acs1", "acs5"}:
+        raise ValueError("dataset must be 'acs1' or 'acs5'")
+    
     api_key = os.environ.get("CENSUS_KEY")  # do NOT hardcode keys
     params = {
         "get": "group(B08201)",
@@ -59,8 +73,9 @@ def fetch_acs_ownership() -> pd.DataFrame:
         "key": api_key,
     }
     response = requests.get(
-        "https://api.census.gov/data/2023/acs/acs1",
-        params=params, timeout=30,
+        f"https://api.census.gov/data/{year}/acs/{dataset}",
+        params=params, 
+        timeout=30,
     )
     response.raise_for_status()
     data = response.json()

@@ -1,5 +1,14 @@
 [//1]: # (### Usual Work and School Choice Location)
 
+
+| | |
+|--|----|
+|**Number of Models:**| Four (work, university, high school, grade school) |
+|**Decision-Making Unit:**| Employed person for work location<br> University Students for university<br>Persons age 14-17 for high school<br>Persons age 5-13 for grade school|
+|**Model Form:**| Multinomial Logit|
+|**Alternatives:**| 30 importance-sampled from 4362 = 1454 zones x 3 walk-transit proximity subzones |
+: {.modelmeta}
+
 The usual work and school location choice model assigns a usual location for the primary mandatory activity of each employed person, school-aged child, and university student in the synethetic population. For _TM1.7_, calibration was focused primarily on the distance correction factors and the county-to-county constants. 
 
 The COVID-19 pandemic brought about changes in travel patterns and commuting. The previous travel model update, _TM1.6_, updated the work from home submodel to reflect the widespread adoption of remote and hybrid work. As part of the _TM1.7_ effort, staff explored the more complex remote and hybrid work patterns through worker personas, including workers without a fixed workplace location within the region (either live within the region or outside of the region). Some of these personas are not explicitly represented in _TM1.6_. Staff attempted to quantify the magnitude of these different worker personas using a multitude of datasets such as ACS, BATS 2023, and SWAA. However, due to a lack of sufficient and consistent data to accurately estimate the magnitude of all worker personas, no structural change was made to the model to explicitly represent new worker personas. The following table shows the estimated magnitude of different worker personas, along with the limitations of each dataset.
@@ -16,6 +25,7 @@ For the work location, calibration also included matching the PUMS county-to-cou
       - Pull in asana task information into this section
 
    - OD Distance was based on BATS 2023 Data; previous calibration was using California Household Travel Survey (CHTS) 2012-2013. 
+      - BATS Limitation: We only ask for persons work location if they have a fixed job location. (Those who stated they are fully remote or varying job locations do not identified their work location). Therefore, not all workers in the BATS data have a stated work location and are not considered when calculating the OD distance. 
    - Include comparison between previous targets and current targets with BATS
 
 ```{python}
@@ -46,11 +56,12 @@ observed_work_file = config.BATS_DIR / "workTLFD.csv"
 previous_observed_work_file = config.CHTS_DIR / "workTLFD.csv"
 
 uwsl.plot_tlfd(
-   observed_work_file,
-   "Percent of Workers",
-   "Observed",
    previous_observed_work_file,
-   "1.5.2 Observed"
+   "Percent of Workers",
+   "CHTS 2012",
+   observed_work_file,
+   "BATS 2023",
+
    )
 
 ```
@@ -71,11 +82,11 @@ observed_univ_file = config.BATS_DIR / "univTLFD.csv"
 previous_observed_univ_file = config.CHTS_DIR / "univTLFD.csv"
 
 uwsl.plot_tlfd(
-   observed_univ_file,
-   "Percent of University Students",
-   "Observed",
    previous_observed_univ_file,
-   "1.5.2 Observed"
+   "Percent of University Students",
+   "CHTS 2012",
+   observed_univ_file,
+   "BATS 2023"
    )
 
 ```
@@ -88,11 +99,11 @@ observed_school_file = config.BATS_DIR / "schoolTLFD.csv"
 previous_observed_school_file = config.CHTS_DIR / "schlTLFD.csv"
 
 uwsl.plot_tlfd(
-   observed_school_file,
-   "Percent of School Students",
-   "Observed",
    previous_observed_school_file,
-   "1.5.2 Observed"
+   "Percent of School Students",
+   "CHTS 2012",
+   observed_school_file,
+   "BATS 2023"
    )
 
 ```

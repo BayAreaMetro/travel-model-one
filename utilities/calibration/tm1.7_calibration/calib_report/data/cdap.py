@@ -49,6 +49,7 @@ def load_cdap_summary(file, index_col, columns_col, values_col, index_labels=PER
         index=index_col,
         columns=columns_col,
         values=values_col,
+        aggfunc="sum",
     )
 
     # Remap the pivot table's index (person-type codes) to readable labels.

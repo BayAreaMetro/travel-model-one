@@ -11,6 +11,8 @@ book:
     - chapter/03-validation.qmd
     - chapter/04-summary.qmd
     - chapter/references.qmd
+    - chapter/bats_weighting.qmd
+    
   page-navigation: true
 
 bibliography: references.bib
@@ -24,9 +26,12 @@ execute:
   echo: false
   warning: false
   message: false
+  freeze: auto
+  cache: true
 
 format:
   html:
+    page-layout: full
     toc: true
     toc-depth: 4
     lof: true
@@ -34,6 +39,7 @@ format:
     theme:
       - cosmo
       - brand
+    css: styles.css
   docx:
     toc: true
     lot: true

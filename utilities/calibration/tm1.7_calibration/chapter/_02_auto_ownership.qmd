@@ -1,16 +1,134 @@
 [//2]: # (### Automobile Ownership)
 
-A previous update to the Travel Mode, _Travel Model 1.5.2_, extended the auto ownership model to consider number of autonomous vehicles versus human-driven vehicles, providing the capability to test different private AV Ownership levels on downstream choices such as mode choice and track AV trips in separate trip tables. As part of the _Travel Mode 1.7_ calibration, the coefficients added to the auto ownership model to capture AV ownership was not adjusted; however, the calibration focused on matching the number of observed households by automobile ownership level and by county. Calibration targets were derived from the 2023 ACS 1-Year Estimate, Table B08201.
+
+| | |
+|--|----|
+|**Number of Models:**| 1 |
+|**Decision-Making Unit:** | Households |
+|**Model Form**: | Multinomial Logit |
+|**Alternatives:** | 11 |
+: {.modelmeta}
+
+
+
+The automobile ownership model predicts the number of vehicles owned by each household. The primary drivers for the model are household demographics, zonal density, and accessibility. The accessibility terms are a simplified destination choice logsum where the utility function is simply travel time. The density index is a measure of both residential density, non-residential density, and the mixture of uses defined by:
+
+$$Density Index = (Households Density * Employment Density)/(Household Density + Employment Density)$$
+
+_Travel Model 1.5.2_ extended the auto ownership model to consider number of autonomous vehicles versus human-driven vehicles, providing the capabilities to test different private AV Ownership levels on downstream choice such as mode choice and track AV trips in separate trip tables. As a result, automobile ownership alternatives increased from 5 to 11 to account for the autonomous vehicle alternatives. 
+
+Calibration of the model focused on matching the number of observed households by automobile ownership level and county. These calibration targets were dervied from the 2023 ACS 1-Year Estimate, Table B08201.
+
 
 ```{python}
 from calib_report import tables, figures
 from calib_report.data import auto_ownership
+import matplotlib.pyplot as plt
+import numpy as np
 ```
 
 ```{python}
+## 2016 5-Year ACS Pull
+acs_2016 = auto_ownership.fetch_acs_ownership(year=2016, dataset="acs5")
+county_ownership_2016 = auto_ownership.build_county_ownership(acs_2016)
+county_ownership_share_2016 = auto_ownership.build_ownership_share(county_ownership_2016)
+
+```
+
+```{python}
+## 2023 ACS Pull
 acs = auto_ownership.fetch_acs_ownership()
 county_ownership = auto_ownership.build_county_ownership(acs)
 county_ownership_share = auto_ownership.build_ownership_share(county_ownership)
+```
+
+<Potentially move this to the intro where we can explain why we used 1-Year Estimates compared to 5-Year?>
+In previous calibration, the 5-Year ACS Estimate was used for calibration targets; however, since a 5-year estimate for 2023 will still capture COVID years, a 1-Year Estimate was used for 2023. 
+
+```{python}
+#| label: fig-auto-comparison
+#| fig-cap: "Comparison of Observed Household Share by Number of Owned Automobile"
+
+ownership_columns = [
+	"0_vehicles",
+    "1_vehicle",
+    "2_vehicles",
+    "3_vehicles",
+    "4plus_vehicles",
+]
+
+ownership_cmap = plt.get_cmap("Purples")
+ownership_colors = ownership_cmap(
+	np.linspace(0.4, 0.95, len(ownership_columns))
+)
+
+ownership_ax = figures.create_stacked_bar_plot(
+	[
+		county_ownership_2016,
+		county_ownership
+	],
+	x="county_name",
+	columns=ownership_columns,
+	labels=["2012-2016", "2023"],
+	category_labels=["0 Vehicles", "1 Vehicle", "2 Vehicles", "3 Vehicles", "4+ Vehicles"],
+	colors=ownership_colors,
+	figsize=(15, 8),
+	normalize=True,
+	show_values=True,
+	orientation="vertical",
+	xlabel="",
+	ylabel="Share of Households",
+	label_format=".0%",
+	label_color=["black", "black", "white", "white", "white"],
+	value_label_fontsize=10,
+)
+
+bar_positions = np.sort(ownership_ax.get_xticks()).reshape(-1, 2)
+ownership_ax.set_xticks(np.arange(len(county_ownership["county_name"])), county_ownership["county_name"])
+ownership_ax.tick_params(axis="x", labelsize=12, labelrotation=15)
+ownership_ax.set_ylim(0, 1.16)
+ownership_ax.tick_params(axis="y", labelsize=12)
+ownership_ax.grid(axis="y", alpha=0.25)
+ownership_ax.set_axisbelow(True)
+
+for first_year_x, second_year_x in bar_positions:
+	ownership_ax.text(
+		first_year_x,
+		1.02,
+		"2012-16",
+		ha="center",
+		va="bottom",
+		fontsize=9,
+		fontweight="bold",
+	)
+	ownership_ax.text(
+		second_year_x,
+		1.02,
+		"2023",
+		ha="center",
+		va="bottom",
+		fontsize=9,
+		fontweight="bold",
+	)
+
+
+ownership_ax.legend(
+	loc="upper center",
+	ncol=5,
+)
+
+ownership_ax.figure.text(
+	0,
+	-0.15,
+	"Source: U.S. Census Bureau, American Community Survey, Table B08201. 2012-2016 ACS 5-Year vs 2023 ACS 1-Year Estimates",
+	ha="left",
+	va="bottom",
+	fontsize=10,
+	transform=ownership_ax.transAxes
+)
+
+plt.tight_layout()
+
 ```
 
 ```{python}
@@ -22,9 +140,10 @@ tables.to_quarto(observed_ownership)
 
 ```{python}
 #| label: tbl-auto-ownership-share
-#| tbl-cap: "Observed Household Share by Number of Owned Automobile "
+#| tbl-cap: "Observed Household Share by Number of Owned Automobile"
 observed_share = auto_ownership.format_auto_table(county_ownership_share, ".1%")
 tables.to_quarto(observed_share)
 ```
+
 
 <> (Include modeled data information here)

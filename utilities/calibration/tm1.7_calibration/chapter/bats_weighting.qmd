@@ -1,0 +1,137 @@
+<!-- BATS Weighting >
+
+<! -- Separating out the weighting discussion for now since I think it'll most likely be in the appendix since we can get relatively detailed in this discussion
+Include all the overview table with targets (so person, households, mode choice) -> I'll leave out the calibration targets for now -->
+
+MTC created a tool to compute its own weights based on PUMS control and survey seed data as opposed to applying existing weights from the vendor for the household travel survey processing. As part of calibration, the two weights were compared and evaluated to decide if the new computed weights should be applied for the calibration targets.
+
+Main difference between weights:
+    - Computed Weights are applied and fitted after formatting the survey data for specific model usage (CTRAMP is more constraint so drops trips/tours that do not fit the description)
+    - Existing weights are applied prior to formatting so if a record is not usable, the supplied weight is moved off from the dropped record and onto a record that is kept. Pipeline website has documentation on where dropped record's weights go (https://bayareametro.github.io/travel-diary-survey-tools/pipeline_steps/weighting/existing_weights/)
+
+
+```{python}
+# Add in all the tableau tables re-formatted here
+import pandas as pd
+from pathlib import Path
+from calib_report import config, tables, figures
+
+computed_weight_folder = Path(r"M:\Development\Travel Model One\Calibration\Version 1.7\2023_BATS_Summaries\pipeline_mt_20261116\ctramp_2023")
+
+rsg_weight_folder = Path(r"M:\Development\Travel Model One\Calibration\Version 1.7\2023_BATS_Summaries\pipeline_mt_20261116\ctramp_2023\RSG Weights")
+
+pums_folder = Path(r"M:\Development\Travel Model One\Calibration\Version 1.7\2023_BATS_Summaries\pipeline_mt_20261116\ctramp_2023\PUMS")
+
+person_rsg = pd.read_csv(rsg_weight_folder / "PersonData_BATS2023_rsg.csv")
+person_pums = pd.read_csv(pums_folder / "personData_PUMS_9county.csv")
+person_computed = pd.read_csv(computed_weight_folder / "PersonData_BATS2023.csv")
+
+```
+
+```{python}
+#| label: fig-person-weight-comparison
+#| fig-cap: "Weighted share of persons by person type and data source"
+import matplotlib.pyplot as pyplot
+import plotly.express as px
+
+pyplot.ion
+
+source_frames = {
+    "PUMS": person_pums,
+    "Computed weights": person_computed,
+    "RSG weights": person_rsg,
+}
+
+person_types = [
+    "Full-time worker", 
+    "Part-time worker",
+    "University student",
+    "Non-worker",
+    "Retired",
+    "Student of driving age",
+    "Student of non-driving age",
+    "Child too young for school"]
+
+wide_frames = []
+for source, frame in source_frames.items():
+    weighted_counts = (
+        frame.groupby("type", dropna=False)["person_weight"]
+        .sum()
+        .reindex(person_types, fill_value=0)
+    )
+    wide_frame = pd.DataFrame([weighted_counts.to_numpy()], columns=person_types)
+    wide_frame["source"] = "Weighted persons"
+    wide_frames.append(wide_frame)
+
+ax = figures.create_stacked_bar_plot(
+    dataframes=wide_frames,
+    x="source",
+    columns=person_types,
+    labels=list(source_frames),
+    normalize=True,
+    show_values=True,
+    min_label_value=0.03,
+    title="Weighted Share of Persons by Data Source",
+    xlabel="Data source",
+    ylabel="Share of weighted persons",
+    figsize=(10, 6),
+)
+
+ax.legend(
+    loc = "upper left",
+    bbox_to_anchor = (1.05 , 1)
+)
+```
+
+```{python}
+import plotly.express as px
+chart_rows = []
+
+for source, frame in source_frames.items():
+    weighted = (
+        frame.groupby("type", dropna=False)["person_weight"]
+        .sum()
+        .reindex(person_types, fill_value=0)
+    )
+    total = weighted.sum()
+
+    for person_type, value in weighted.items():
+        chart_rows.append({
+            "Data source": source,
+            "Person type": person_type,
+            "Weighted persons": value,
+            "Percentage": value / total if total else 0,
+        })
+
+chart_data = pd.DataFrame(chart_rows)
+
+fig = px.bar(
+    chart_data,
+    x="Data source",
+    y="Weighted persons",
+    color="Person type",
+    text="Percentage",
+    custom_data = ["Weighted persons", "Percentage"]
+)
+
+fig.update_traces(
+    hovertemplate=(
+        "<b>%{x}</b><br>"
+        "%{fullData.name}<br>"
+        "Weighted persons: %{customdata[0]:,.0f}<br>"
+        "Percentage: %{customdata[1]:.1%}"
+        "<extra></extra>"
+    ),
+)
+
+fig.update_traces(texttemplate="%{text:.1%}")
+# fig.update_layout(
+#     barmode="stack",
+#     barnorm="percent",
+#     title="Weighted Share of Persons by Data Source",
+#     legend_title="Person type",
+# )
+
+fig
+
+```

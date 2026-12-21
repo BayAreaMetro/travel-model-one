@@ -1,3 +1,4 @@
+#%%
 import pandas as pd
 from calib_report import tables, figures
 
@@ -181,3 +182,12 @@ def build_trip_mode_purpose_table(df, purpose: str, as_share: bool = False):
 
     return formatted
 
+# %%
+from calib_report import config
+bats_2023_file = config.BATS_DIR / ""
+
+chts_file = config.CHTS_DIR / "tripModeChoice_1.5.2.csv"
+bats_file = config.BATS_DIR / "BATS2023_tour_trip_mode_summary_long_all.csv"
+chts_trip_mode = format_trip_mode_file(chts_file, CHTS_MODE_MAP)
+bats_trip_mode = format_trip_mode_file(bats_file, BATS_MODE_MAP)
+# %%
