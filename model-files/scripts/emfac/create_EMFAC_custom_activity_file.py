@@ -35,6 +35,7 @@ USAGE = """
              E{args.emfac_version}_{MODEL_RUN_ID}_{args.season}.xlsx  => Custom Activity File
              E{args.emfac_version}_{MODEL_RUN_ID}_{args.season}.log   => Log file
 """
+from ast import arg
 import argparse, logging, os, pathlib, re, sys
 import openpyxl
 import openpyxl.utils.dataframe
@@ -43,7 +44,7 @@ import pandas as pd
 # -------------------------------------------------------------------
 # Input/output file names and locations
 # -------------------------------------------------------------------
-CWD          = pathlib.Path.cwd()
+CWD = pathlib.Path.cwd()
 MODEL_RUN_ID = CWD.name  # run this from M_DIR or model run dir on modeling machine
 CWD_OUTPUT   = CWD / "OUTPUT"
 
@@ -54,7 +55,7 @@ else:
     CWD_OUTPUT = CWD
     EMFAC_PREP = CWD / "emfac/emfac_prep"
 
-# These are the max speed for the row, so speed < [this value]
+# These are the max speed for the row, so speed < [this dvalue]
 # TODO: It would be less error prone if these were just in the input files rather than recoded here
 SPEED_BIN_TO_LABEL = [
     [ 1,  "5mph"],
@@ -78,6 +79,8 @@ SPEED_BIN_TO_LABEL = [
 ]
 SPEED_BIN_TO_LABEL_DF = pd.DataFrame.from_records(SPEED_BIN_TO_LABEL, columns=['speedBin','speedBin_label'])
 
+SEASONS = ['annual', 'summer', 'winter']
+
 # Mapping from county to Air Basin number
 # https://ww2.arb.ca.gov/applications/emissions-air-basin
 # SF = San Francisco Bay Area
@@ -98,6 +101,7 @@ COUNTY_GAI_AIRBASIN = [
     ["Sonoma",          22,                     "NC"]
 ]
 COUNTY_GAI_AIRBASIN_DF = pd.DataFrame.from_records(COUNTY_GAI_AIRBASIN, columns=['countyName', 'GAI', 'AirBasin'])
+
 
 # The Travel Model doesn't have the concept of Veh_Tech, so
 # - For the following 9 technologies, use the travel model's hourly fraction
@@ -144,10 +148,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=USAGE, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--analysis_type",                 required=True, choices=['SB375','EIR','AQConformity'],
                         help="IF SB375 passed, assume 'Generate SB375 Template' is true")
-    parser.add_argument("--emfac_version",                 required=True, choices=['2014','2017','2021','202Y'])
+    parser.add_argument("--emfac_version",                 required=True, choices=['2014','2017','2021','2025','2025Y'])
+    parser.add_argument("--emfac_subversion",              required=False)
     parser.add_argument("--run_mode",                      required=True, choices=['emissions','emissions-rates'])
     parser.add_argument("--sub_area",                      required=True, choices=['MPO-MTC','airbasin-SF'], help="Note: MPO_MTC==9 counties==11 subareas")
-    parser.add_argument("--season",                        required=True, choices=['annual','summer','winter'])
+    parser.add_argument("--season",                        required=True, choices=['all','annual','summer','winter']) 
     parser.add_argument("--VMT_data_type",                 required=True, choices=['totalDailyVMT','VMTbyVehFuelType'])
     parser.add_argument("--custom_hourly_speed_fractions", action='store_true', help="For 'Custom Hourly Speed Fractions' checkbox")
     parser.add_argument("--file_suffix", default="", help="Optional suffix for output folders/files; to QA/compare against manually created versions")
@@ -162,7 +167,15 @@ if __name__ == '__main__':
     # Note that the template is the same for all seasons, so our templates will just reflect annual
     # And we'll change the custom activity file to reflect args.season later
     input_custom_activity_template = f"E{args.emfac_version}_{args.run_mode}_{args.sub_area}_{calendar_year}_annual_{args.VMT_data_type}"
+
     # store true are optional add-ins
+    if args.emfac_version == '2025':
+        if args.emfac_subversion is None:
+            raise ValueError("emfac_subversion must be specified for EMFAC 2025")
+        elif args.emfac_subversion is not None:
+            input_custom_activity_template = f"E{args.emfac_version}_{args.emfac_subversion}_{args.run_mode}_{args.sub_area}_{calendar_year}_annual_{args.VMT_data_type}"
+            print("debug: input_custom_activity_template:", input_custom_activity_template)
+
     if args.custom_hourly_speed_fractions:
         input_custom_activity_template = input_custom_activity_template + "_CustSpeed"
     if args.analysis_type == "SB375":
@@ -172,14 +185,34 @@ if __name__ == '__main__':
     # and it's in GitHub
     input_custom_activity_template_fullpath = pathlib.Path(__file__).parent / "Custom_Activity_Templates" / input_custom_activity_template
 
+
     # ================= Output custom activity file is based on Harold's convention =================
-    output_custom_activity_file = f"E{args.emfac_version}_{MODEL_RUN_ID}_{args.season}{args.file_suffix}.xlsx"
     # and it's local
     output_custom_activity_dir = CWD_OUTPUT / "emfac" / args.analysis_type / f"E{args.emfac_version}{args.file_suffix}"
     # create it since log file will go there
     output_custom_activity_dir.mkdir(parents=True, exist_ok=True)
-    output_custom_activity_file_fullpath = output_custom_activity_dir / output_custom_activity_file
-    log_file_full_path = output_custom_activity_dir / output_custom_activity_file.replace(".xlsx",".log")
+    output_custom_activity_file_list = []
+    log_file_full_path_list = []
+
+    if args.season == "all":
+        for season in SEASONS: 
+            output_custom_activity_file = f"E{args.emfac_version}_{MODEL_RUN_ID}_{season}{args.file_suffix}.xlsx"
+            if args.emfac_subversion is not None:
+                output_custom_activity_file = f"E{args.emfac_version}_{args.emfac_subversion}_{MODEL_RUN_ID}_{season}{args.file_suffix}.xlsx"
+            output_custom_activity_file_list.append(output_custom_activity_file)
+            output_custom_activity_file_fullpath = output_custom_activity_dir / output_custom_activity_file
+            log_file_name = f"E{args.emfac_version}_{MODEL_RUN_ID}_all{args.file_suffix}.log"
+            if args.emfac_subversion is not None:
+                log_file_name = f"E{args.emfac_version}_{args.emfac_subversion}_{MODEL_RUN_ID}_all{args.file_suffix}.log"
+            log_file_full_path = output_custom_activity_dir / log_file_name
+    else:
+        output_custom_activity_file = f"E{args.emfac_version}_{MODEL_RUN_ID}_{args.season}{args.file_suffix}.xlsx"
+        if args.emfac_subversion is not None:
+            output_custom_activity_file = f"E{args.emfac_version}_{args.emfac_subversion}_{MODEL_RUN_ID}_{args.season}{args.file_suffix}.xlsx"
+        output_custom_activity_file_list.append(output_custom_activity_file)
+        output_custom_activity_file_fullpath = output_custom_activity_dir / output_custom_activity_file
+        log_file_full_path = output_custom_activity_dir / output_custom_activity_file.replace(".xlsx",".log")
+
 
     # check if input_custom_activity_template_fullpath exists
     # if not, raise NotImplementedError 
@@ -187,6 +220,7 @@ if __name__ == '__main__':
         error_str = f"Custom Activity Template {input_custom_activity_template_fullpath} not found.\n"
         error_str += "These EMFAC paramaters aren't supported yet."
         raise NotImplementedError(error_str)
+
     # ================= Create logger =================
     logger = logging.getLogger()
     logger.setLevel(logging.DEBUG)
@@ -227,6 +261,7 @@ if __name__ == '__main__':
 
     numLine_Between = len(BetweenZones_df)
     logging.info(f"  Finished reading CreateSpeedBinsBetweenZones_sums.csv; Read {numLine_Between} rows")
+    
     # strip spaces from column names
     BetweenZones_df.columns = BetweenZones_df.columns.str.replace(" ","")
     # set index columns
@@ -337,9 +372,11 @@ if __name__ == '__main__':
     workbook = openpyxl.load_workbook(filename=input_custom_activity_template_fullpath)
     logging.info("Workbook sheetnames: {}".format(workbook.sheetnames))
 
+
     # custom activity template is annual
     # if args.season differs, update settings
-    if args.season != 'annual':
+
+    if args.season != 'annual' or args.season != 'all':
         logging.info("-------------settings --------------------")
         sheet = workbook["Settings"]
 
@@ -368,6 +405,9 @@ if __name__ == '__main__':
         DefaultHourlyFraction_df = pd.DataFrame(DefaultHourlyFraction, columns=sheet_cols)
         logging.info("Finished reading <Hourly_Fraction_Veh_Tech_Speed>")
         logging.debug("DefaultHourlyFraction_df with columns={}:\n{}".format(sheet_cols, DefaultHourlyFraction_df))
+        pd.set_option('display.max_rows', None)
+        pd.set_option('display.max_columns', None)
+        
         # log Veh_Tech categories
         Veh_Tech_List = DefaultHourlyFraction_df.Veh_Tech.unique().tolist()
         logging.debug("DefaultHourlyFraction_df.Veh_Tech:\n{}".format(str("\n").join(Veh_Tech_List)))
@@ -424,9 +464,11 @@ if __name__ == '__main__':
         # make list of sheet_index_columns -- these are all of them that don't end if mph
         sheet_index_cols = []
         for sheet_col in sheet_cols: 
-            if sheet_col.endswith('mph')==False: sheet_index_cols.append(sheet_col)
+            if sheet_col.endswith('mph')==False: 
+                sheet_index_cols.append(sheet_col)
         overwrite_worksheet_data(sheet, sheet_cols, sheet_index_cols, TM_HourlyFraction_df)
         logging.info("Wrote Travel Model results to <Hourly_Fraction_Veh_Tech_Speed>")
+        # TM_HourlyFraction_df.to_csv('M:/Application/Model One/RTP2025/IncrementalProgress/2023_TM161_IPA_30/OUTPUT/emfac/TM_HourlyFraction_df.csv') 
 
     # -------------------------------------------------------------------
     # Reading from and writing to the EMFAC Custom Activity Template
@@ -476,6 +518,7 @@ if __name__ == '__main__':
         how     = 'left'
     )
     logging.debug("VMTbyGAI_df:\n{}".format(VMTbyGAI_df))
+
     # columns are now: Sub-Area, GAI, DefaultVMT_GAI, countyName, AirBasin, HourlyTotalVMT (modeled), DefaultVMT_county
     # apportion based on share DefaultVMT for GAI / DefaultVMT for County
     VMTbyGAI_df['HourlyTotalVMT'] = VMTbyGAI_df.HourlyTotalVMT * (VMTbyGAI_df.DefaultVMT_GAI/VMTbyGAI_df.DefaultVMT_county)
@@ -499,9 +542,11 @@ if __name__ == '__main__':
     logging.debug("DefaultVMT_detail_df after merge to original dataframe (which may include vehicle/fuel types):\n{}".format(
         DefaultVMT_detail_df))
 
+
     # keep the relevant columns for writing to the excel file, but replace 'New Total VMT' with 'Modeled VMT'
     sheet_cols[sheet_cols.index('New Total VMT')] = 'Modeled VMT'
     TM_VMT_df =  DefaultVMT_detail_df[sheet_cols]
+
     logging.info(f"DefaultVMT_df.shape = {DefaultVMT_df.shape}")
     logging.info(f"TM_VMT_df.shape = {TM_VMT_df.shape}")
     assert(DefaultVMT_df.shape == TM_VMT_df.shape)
@@ -524,7 +569,24 @@ if __name__ == '__main__':
     # emfac2017 web refuses it too
     # rely on logfile instead
 
-    # save it once here
-    workbook.save(output_custom_activity_file_fullpath)
-    logging.info(f"Saved {output_custom_activity_file_fullpath}")
-    workbook.close()
+    # save excel files for each season here
+    if args.season == "all":
+        for season in SEASONS: 
+            logging.info("-------------settings --------------------")
+            sheet = workbook["Settings"]
+            logging.info("sheet[A3].value=[{}]".format(sheet["A3"].value))
+            assert(sheet["A3"].value == "Season/Month")
+            sheet["B3"] = season.capitalize()
+            logging.info(f"Saved Settings > Season/Month to {season.capitalize()}")
+            for output_custom_activity_file in output_custom_activity_file_list:
+                if season in output_custom_activity_file: 
+                    output_custom_activity_file_fullpath = output_custom_activity_dir / output_custom_activity_file
+                    workbook.save(output_custom_activity_file_fullpath)
+                    logging.info(f"Saved {output_custom_activity_file_fullpath}")
+                    workbook.close()
+    else: 
+        for output_custom_activity_file in output_custom_activity_file_list:
+            output_custom_activity_file_fullpath = output_custom_activity_dir / output_custom_activity_file
+            workbook.save(output_custom_activity_file_fullpath)
+            logging.info(f"Saved {output_custom_activity_file_fullpath}")
+            workbook.close()
