@@ -1,0 +1,31 @@
+[project]
+name = "tm1-calibration-report"
+version = "0.1.0"
+description = "uv environment for rendering the TM1.7 Calibration Quarto report"
+requires-python = ">=3.10"
+dependencies = [
+    "pandas>=1.5.0",
+    "jupyter",
+    "jupyter-cache",
+    "ipykernel",
+    "matplotlib",
+    "seaborn",
+    "geopandas",
+    "numpy",
+    "tabulate",
+    "scipy",
+    "python-dotenv",
+    "plotly",
+    "calib-report",
+]
+
+# This is an environment definition (mirrors environment.yaml), not a
+# publishable library, so it should not be built/installed as a package.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+calib-report = { workspace = true }
+
+[tool.uv.workspace]
+members = ["calib_report"]

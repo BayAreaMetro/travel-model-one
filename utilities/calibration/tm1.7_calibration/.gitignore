@@ -4,3 +4,4 @@
 _book
 calib_report/calib_report.egg-info
 */libs
+.venv

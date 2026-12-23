@@ -14,6 +14,8 @@ tm1.7_calibration/
 ├── index.qmd            # Book landing page
 ├── references.bib       # Bibliography
 ├── environment.yaml     # Conda environment definition
+├── pyproject.toml       # uv project/workspace definition (alternative to conda)
+├── uv.lock              # uv lock file (generated, pinned dependency versions)
 ├── .env                 # Local secrets (CENSUS_KEY) — git-ignored, not committed
 ├── chapter/             # Report chapters (.qmd)
 │   ├── 01-intro.qmd
@@ -35,6 +37,11 @@ tm1.7_calibration/
 
 ## Setup
 
+Two equivalent ways to set up the Python environment are supported: **conda**
+(original) or **uv** (alternative, faster). Pick one.
+
+### Option A: conda
+
 1. Create the conda environment (installs `calib_report` in editable mode):
 
    ```powershell
@@ -42,37 +49,83 @@ tm1.7_calibration/
    conda activate tm1_calibration_doc
    ```
 
-2. Add your Census API key to a local `.env` file in this folder:
+### Option B: uv
 
-   ```text
-   CENSUS_KEY=your_actual_key_here
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) if you
+   don't already have it.
+
+2. From this folder, create the virtual environment and install the locked
+   dependencies (including `calib_report` in editable mode, via the
+   `pyproject.toml`/`uv.lock` workspace):
+
+   ```powershell
+   uv sync
    ```
 
-   The key is read via `python-dotenv` in `calib_report`. `.env` is git-ignored
-   and must never be committed.
+   This creates a local `.venv/` (git-ignored) with the versions pinned in
+   `uv.lock`. Re-run `uv sync` any time `pyproject.toml` or `uv.lock` changes.
 
-3. Install PDF Engine, TinyTex, for PDF rendering:
-   ```text
-   quarto install tinytex
+3. Register a Jupyter kernel named `tm1_calibration_doc` so Quarto (which
+   references that kernel name in `_quarto.yml`) can find the uv environment:
+
+   ```powershell
+   uv run python -m ipykernel install --user --name tm1_calibration_doc --display-name "tm1_calibration_doc (uv)"
    ```
+
+4. Prefix Quarto/CLI commands with `uv run` (e.g. `uv run quarto render`), or
+   activate the venv first (`.venv\Scripts\activate`) and run commands
+   normally.
+
+If you change the dependencies in `pyproject.toml` (or in
+`calib_report/pyproject.toml`), regenerate the lock file with:
+
+```powershell
+uv lock
+```
+
+### Census API key (both options)
+
+Add your Census API key to a local `.env` file in this folder:
+
+```text
+CENSUS_KEY=your_actual_key_here
+```
+
+The key is read via `python-dotenv` in `calib_report`. `.env` is git-ignored
+and must never be committed.
+
+### PDF rendering (both options)
+
+Install PDF Engine, TinyTex, for PDF rendering:
+
+```text
+quarto install tinytex
+```
 
 ## Rendering the report
+
+With conda (environment activated):
 
 ```powershell
 quarto install tinytex
 quarto render
 ```
 
-Output is written to `_book/`. To preview with live reload:
+With uv:
 
 ```powershell
-quarto preview
+quarto install tinytex
+uv run quarto render
 ```
+
+Output is written to `_book/`. To preview with live reload, replace `render`
+with `preview` in either command above.
 
 ## The `calib_report` package
 
-`calib_report` is a local package (installed via `-e .` in
-`environment.yaml`) that holds reusable code for the report:
+`calib_report` is a local package that holds reusable code for the report,
+installed in editable mode either via `-e .` in `environment.yaml` (conda) or
+as a `uv.lock`-pinned workspace member declared in `pyproject.toml` (uv):
 
 - `calib_report.data.*` — fetch and clean source data (Census/ACS, etc.).
 - `calib_report.tables` — format DataFrames for Markdown/Quarto display.
