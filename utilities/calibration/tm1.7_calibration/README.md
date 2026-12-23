@@ -8,32 +8,32 @@ TM1.7 and document the methodology and targets for calibrating and validating th
 
 ## Structure
 
-```
+<pre>
 tm1.7_calibration/
-├── _quarto.yml          # Quarto book config (chapters, formats, execution)
-├── index.qmd            # Book landing page
-├── references.bib       # Bibliography
-├── environment.yaml     # Conda environment definition
-├── pyproject.toml       # uv project/workspace definition (alternative to conda)
-├── uv.lock              # uv lock file (generated, pinned dependency versions)
+├── <a href="./_quarto.yml">_quarto.yml</a>          # Quarto book config (chapters, formats, execution)
+├── <a href="./index.qmd">index.qmd</a>            # Book landing page
+├── <a href="./references.bib">references.bib</a>       # Bibliography
+├── <a href="./environment.yaml">environment.yaml</a>     # Conda environment definition
+├── <a href="./pyproject.toml">pyproject.toml</a>       # uv project/workspace definition (alternative to conda)
+├── <a href="./uv.lock">uv.lock</a>              # uv lock file (generated, pinned dependency versions)
 ├── .env                 # Local secrets (CENSUS_KEY) — git-ignored, not committed
-├── chapter/             # Report chapters (.qmd)
-│   ├── 01-intro.qmd
-│   ├── 02-calibration.qmd
-│   ├── 03-validation.qmd
-│   ├── 04-summary.qmd
-│   ├── references.qmd
-│   ├── _02_uwsl.qmd          # Helper: Usual Work & School Location subsection
-│   ├── _02_auto_ownership.qmd # Helper: Automobile Ownership subsection
-│   └── _02_cdap.qmd          # Helper: Coordinated Daily Activity Pattern subsection
-├── calib_report/        # Installable Python package with report helpers
-│   ├── data/            # Data-fetching / cleaning modules (e.g. auto_ownership.py)
-│   ├── tables.py        # Table formatting helpers
-│   ├── figures.py       # Figure helpers
-│   └── pyproject.toml   # Package metadata
+├── <a href="./chapter">chapter/</a>             # Report chapters (.qmd)
+│   ├── <a href="./chapter/01-intro.qmd">01-intro.qmd</a>
+│   ├── <a href="./chapter/02-calibration.qmd">02-calibration.qmd</a>
+│   ├── <a href="./chapter/03-validation.qmd">03-validation.qmd</a>
+│   ├── <a href="./chapter/04-summary.qmd">04-summary.qmd</a>
+│   ├── <a href="./chapter/references.qmd">references.qmd</a>
+│   ├── <a href="./chapter/_02_uwsl.qmd">_02_uwsl.qmd</a>          # Helper: Usual Work & School Location subsection
+│   ├── <a href="./chapter/_02_auto_ownership.qmd">_02_auto_ownership.qmd</a> # Helper: Automobile Ownership subsection
+│   └── <a href="./chapter/_02_cdap.qmd">_02_cdap.qmd</a>          # Helper: Coordinated Daily Activity Pattern subsection
+├── <a href="./calib_report">calib_report/</a>        # Installable Python package with report helpers
+│   ├── <a href="./calib_report/data">data/</a>            # Data-fetching / cleaning modules (e.g. auto_ownership.py)
+│   ├── <a href="./calib_report/tables.py">tables.py</a>        # Table formatting helpers
+│   ├── <a href="./calib_report/figures.py">figures.py</a>       # Figure helpers
+│   └── <a href="./calib_report/pyproject.toml">pyproject.toml</a>   # Package metadata
 ├── _book/               # Rendered output (generated)
 └── _freeze/             # Quarto freeze cache (generated)
-```
+</pre>
 
 ## Setup
 
