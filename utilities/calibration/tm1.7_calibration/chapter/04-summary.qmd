@@ -1,1 +1,90 @@
-# Summary
+# Summary and Next Steps
+
+## Summary
+
+## Next Steps {#sec-next-steps}
+
+The items below are potential next steps for future model development. None
+of these have been fully decided on yet — each will be evaluated on its own merits
+(e.g. cost, benefit, feasibility) before being adopted.
+
+### ActivitySim Core {#sec-activitysim-core}
+
+[ActivitySim](https://zephyrtransport.org/activities/activitysim/) is an
+open-source activity-based travel model core and a direct descendant of
+CTRAMP, the platform underlying TM1.7's current demand model. It is designed
+as a "drop-in" replacement, meaning the existing model structure, submodels,
+and calibration targets would not need to be redesigned to adopt it.
+
+ActivitySim has been collaboratively developed and maintained since 2014 by
+the ActivitySim Consortium, a group of agencies that has grown to 14 members.
+The Consortium continually improves the platform with a focus on shared
+improvements that benefit all member agencies rather than any single
+agency's model.
+
+Adopting ActivitySim Core would offer several practical advantages:
+
+- **Efficient and maintainable**: ActivitySim is developed in modern Python,
+  which is easier to work with than CTRAMP's Java codebase.
+- **No effect on memory or runtime**: ActivitySim fits within the same
+  hardware footprint as the current model.
+- **Greater speedup potential**: Through vectorization and hardware
+  acceleration, ActivitySim is capable of running a 100% sample population at
+  a similar runtime to today's sampled model runs.
+
+### Detailed Network {#sec-detailed-network}
+
+This next step would move the model to an OpenStreetMap-based, all-streets
+network, rather than the current planning/stick network, and migrate from
+NetworkWrangler to network_wrangler 2. It could also optionally move from
+1,454 TAZs to approximately 5,000 TAZs.
+
+Moving to a detailed, all-streets network would consolidate network
+maintenance with DSA, which currently maintains separate networks for
+visualization and analysis purposes. CTA adoption of the model requires this
+feature, and the AlaCC model has already effectively implemented a similar
+approach, providing a useful precedent.
+
+The main trade-off is that a more detailed network increases runtime and
+memory requirements. Network trimming could be explored further to help
+offset these increases.
+
+### Smaller Travel Analysis Zones (TAZs) {#sec-smaller-tazs}
+
+TM1's current TAZ system dates back to the model's original version, and its
+zones are sized and shaped similarly to census tracts. A modernized TAZ
+system would instead align zone boundaries with modern census block groups,
+resulting in roughly 5,000–5,500 TAZs — up from the current 1,454 (see also
+@sec-detailed-network, which would pursue a similar increase in zone count as
+part of moving to a detailed, all-streets network).
+
+### Enhanced Active Modes Modeling and Micro-Analysis Zones {#sec-enhanced-active-modes}
+
+TM1 is currently only sensitive to zone-to-zone distances, and its zones can
+be quite large, limiting how accurately walk and bike trips can be
+represented. With the additional network detail described in
+@sec-detailed-network, the model could adopt Micro-Analysis Zones (MAZs),
+allowing active modes — including bicycle and pedestrian facilities — to be
+represented more accurately. MAZs would also enable more detailed modeling of
+transit access and egress.
+
+The main trade-offs are increased runtime and memory requirements, along with
+greater land use detail requirements to support the finer zone system. This
+also raises an open question worth evaluating: is this level of detail
+appropriate for a regional model and its applications?
+
+### Alternative Assignment and Skimming Software {#sec-alt-assignment-skimming}
+
+There has been ongoing development in the assignment and skimming space,
+both in commercial products and in open-source software. It may be useful to
+evaluate other software tools for assignment and skimming based on their
+features and performance.
+
+### Cloud-based Application with User Interface {#sec-cloud-application}
+
+This feature has been requested by CTAs that do not have modeling staff. A
+cloud-based application with a user interface would enable CTAs (and
+possibly other agencies) to run the model without relying on consultants. It
+could work in conjunction with a model inputs process supplemented with AI
+tools. This idea is highly speculative, but it is worth noting as a
+possibility to consider as part of an incremental approach.
