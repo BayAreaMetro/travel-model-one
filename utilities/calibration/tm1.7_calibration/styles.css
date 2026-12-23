@@ -1,0 +1,5 @@
+table.modelmeta {
+    font-size: 0.9em;
+}
+table.modelmeta td { border: none; padding: .1rem .9rem .1rem 0}
+table.modelmeta th { border: none}
