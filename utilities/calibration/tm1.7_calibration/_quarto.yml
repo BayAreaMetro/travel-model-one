@@ -26,8 +26,11 @@ execute:
   echo: false
   warning: false
   message: false
-  freeze: auto
-  cache: true
+  # Disabled for now while source data (BATS/CHTS summaries) is still changing;
+  # freeze/cache would otherwise serve stale results since they key off .qmd
+  # source changes, not the underlying data. Re-enable once data stabilizes.
+  freeze: false
+  cache: false
 
 format:
   html:
