@@ -634,6 +634,7 @@ class TourModeChoiceCalibration(CalibrationBase):
 
         long_summary = self._aggregate_num_tours_bats(tours, group_cols)
         long_summary = self._add_mode_label(long_summary)
+        long_summary["tour_mode"] = long_summary["tour_mode"].astype(float).replace({22:10.5, 23: 15.5})
         long_summary = long_summary[~long_summary["tour_mode"].isin(self.EXCLUDED_TOUR_MODES)]
 
         value_cols = self._auto_suff_cols + ["Total"]

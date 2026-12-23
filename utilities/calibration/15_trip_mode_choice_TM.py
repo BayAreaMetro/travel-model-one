@@ -484,6 +484,8 @@ class TripModeChoiceCalibration(CalibrationBase):
         long_summary = self._aggregate_trips_bats(trips, group_cols)
         long_summary = self._add_mode_label(long_summary, mode_col="trip_mode",
                                             label_col="trip_mode_label")
+        long_summary["trip_mode"] = long_summary["trip_mode"].astype(float).replace({22: 10.5, 23: 15.5})
+
         long_summary = long_summary[
             ~long_summary["trip_mode"].isin(self.EXCLUDED_MODES)
             & ~long_summary["tour_mode"].isin(self.EXCLUDED_MODES)]
