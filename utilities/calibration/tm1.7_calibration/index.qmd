@@ -1,3 +1,29 @@
 # Preface {.unnumbered}
 
+This report documents the calibration and validation of Travel Model 1.7
+(TM1.7). It describes the updates made to the model and the methodology and
+targets used for calibrating and validating it against observed data.
+
+## Model History
+
+Travel Model One (TM1) has gone through several major versions since its
+initial release, each with its own calibration and validation report. This
+report is the latest in that series. For the full development history,
+including pre-2015 versions, see the
+[Model Documentation and Presentations wiki](https://github.com/BayAreaMetro/modeling-website/wiki/Development).
+
+| Version | Released | Calibration & Validation Report |
+| --- | --- | --- |
+| TM1.7 | *(this report)* | — |
+| TM1.6.1 | May 2025 | [TM 1.6.1 Calibration and Validation Report](https://mtcdrive.box.com/v/TM1-6-1-CalibrationValidation) |
+| TM1.6.0 | Feb 2023 | [TM 1.6.0 Calibration and Validation Report](https://mtcdrive.box.com/v/TM1-6-0-CalibrationValidation) |
+| TM1.5.2 | Mar 2019 | [TM 1.5.2 Calibration and Validation Report](https://mtcdrive.box.com/v/TM1-5-2-CalibrationValidation) |
+| TM1 v0.6 | Jul 2016 | *(validation unchanged from v0.5)* |
+| TM1 v0.5 | Jan 2015 | Tableau Interactive Validation: [2000](http://data.mtc.ca.gov/wiki_pages/TravelModelOneV05TableauInteractive2000Validation), [2005](http://data.mtc.ca.gov/wiki_pages/TravelModelOneV05TableauInteractive2005Validation), [2010](http://data.mtc.ca.gov/wiki_pages/TravelModelOneV05TableauInteractive2010Validation), [2015](http://data.mtc.ca.gov/wiki_pages/TravelModelOneV05TableauInteractive2015Validation) |
+| TM1 v0.3–v0.4 | 2012–2014 | [Calibration and Validation Technical Report](https://mtcdrive.box.com/v/TM1-CalibrationValidation) |
+| TM1 v0.0/v0.1 | 2010–2011 | [Draft Calibration and Validation Technical Report](https://mtcdrive.box.com/v/TM1-0-1-CalibrationValidation) |
+
+See @sec-next-steps for how this report's findings relate to future model
+development.
+
 
