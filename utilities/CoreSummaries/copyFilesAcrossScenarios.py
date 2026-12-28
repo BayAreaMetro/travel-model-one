@@ -13,8 +13,12 @@ USAGE = r"""
   sample call with all optional arguments specified:
   python copyFilesAcrossScenarios.py ModelRuns.xlsx --dest_dir . --status_to_copy current --delete_other_run_files n
 
+  Off-model workbooks are refreshed once per selected run with a nonblank
+  run_offmodel value unless --skip_offmodel_workbook_refresh is specified.
+  Refreshing requires Microsoft Excel.
+
 """
-import argparse, os, re, string, pathlib, shutil
+import argparse, os, re, string, pathlib, shutil, sys
 import pandas
 import subprocess
 
@@ -78,8 +82,8 @@ COPY_FILES = {
         "emfac_summary",
     ],
     "OUTPUT\\offmodel":[
-        "off_model_summary",
-        "off_model_tot"
+        "off_model_summary_withVMT",
+        "off_model_tot_withVMT"
     ],
     "INPUT\\landuse":[
         "tazData",
@@ -107,6 +111,8 @@ RUN_SET_MODEL_PATHS = {
     'STIP2026'      :'M:\\Application\\Model One\\STIP2026',
 }
 
+OFFMODEL_MISSING_YEAR_EXIT_CODE = 3
+
 if __name__ == '__main__':
 
     parser = argparse.ArgumentParser(description=USAGE, formatter_class=argparse.RawDescriptionHelpFormatter,)
@@ -130,6 +136,8 @@ if __name__ == '__main__':
     assert('run_set' in model_runs_df.columns)
     assert('status' in model_runs_df.columns)
     assert('directory' in model_runs_df.columns)
+    if not my_args.skip_offmodel_workbook_refresh and 'run_offmodel' not in model_runs_df.columns:
+        raise ValueError(f"{my_args.ModelRuns_xlsx} is missing the required run_offmodel column")
 
     if my_args.dest_dir is None:
         print("Enter destination directory: ", end="")
@@ -172,17 +180,10 @@ if __name__ == '__main__':
     print(f"{directory_copy_list=}")
 
     # copy files
+    checked_offmodel_runs = set()
+    skipped_offmodel_runs = set()
     for copy_dir in COPY_FILES.keys():
         print(f"Copying files for {copy_dir}")
-
-        # off model results may workbook need refreshing
-        # (which has to be done on a machine with Microsoft Office installed)
-        if (copy_dir == "OUTPUT\\offmodel") and not (my_args.skip_offmodel_workbook_refresh):
-            dirname = pathlib.Path(__file__).parent
-            offmodel_script = dirname / "../RTP/Emissions/Off Model Calculators/extract_offmodel_results.py"
-            offmodel_script = offmodel_script.resolve()
-            print(f"{offmodel_script=}")
-            subprocess.run(["python", offmodel_script])
 
         for copy_file in COPY_FILES[copy_dir]:
 
@@ -210,11 +211,7 @@ if __name__ == '__main__':
 
             print(f"  Copying copy_file: {copy_file}")
 
-            for model_run in model_runs_df.itertuples():
-                # only copy if model run status was specified above
-                if model_run.directory.lower() not in directory_copy_list: 
-                    continue
-
+            for model_run in directory_copy_df.itertuples():
                 if model_run.run_set not in RUN_SET_MODEL_PATHS.keys():
                     print(f"    run_set value {model_run.run_set} not recognized; skipping")
                     continue
@@ -229,6 +226,29 @@ if __name__ == '__main__':
 
                 if not source_dir.exists():
                     print(f"    Source dir {source_dir} does not exist -- skipping")
+                    continue
+
+                if (copy_dir == "OUTPUT\\offmodel" and
+                        not my_args.skip_offmodel_workbook_refresh and
+                        source_dir not in checked_offmodel_runs):
+                    offmodel_value = model_run.run_offmodel
+                    if pandas.isna(offmodel_value) or (isinstance(offmodel_value, str) and not offmodel_value.strip()):
+                        print(f"    No run_offmodel value for {source_dir}; skipping off-model refresh")
+                    else:
+                        offmodel_script = (pathlib.Path(__file__).parent /
+                                           "../RTP/Emissions/Off Model Calculators/extract_offmodel_results.py").resolve()
+                        print(f"    Extracting off-model results for {source_dir}")
+                        try:
+                            subprocess.run([sys.executable, str(offmodel_script), "--signal-missing-results",
+                                            "--run-directory", str(source_dir)], check=True)
+                        except subprocess.CalledProcessError as error:
+                            if error.returncode != OFFMODEL_MISSING_YEAR_EXIT_CODE:
+                                raise
+                            print(f"    No off-model results for the model year in {source_dir}; skipping")
+                            skipped_offmodel_runs.add(source_dir)
+                    checked_offmodel_runs.add(source_dir)
+
+                if copy_dir == "OUTPUT\\offmodel" and source_dir in skipped_offmodel_runs:
                     continue
 
                 file_suffix_list = ["csv"]
