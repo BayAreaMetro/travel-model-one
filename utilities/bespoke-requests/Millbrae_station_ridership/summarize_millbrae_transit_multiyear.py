@@ -11,14 +11,14 @@ from openpyxl import load_workbook
 HERE = Path(__file__).resolve().parent
 DEFAULT_STATIONS = HERE / "millbrae_station_nodes_info.xlsx"
 OUTPUT_DIR = Path("E:\\Box\\Modeling and Surveys\\Share Data\\plan-bay-area-2050plus\\specific_request\\Millbrae station ridership transfer forecast")
-DEFAULT_OUTPUT_DEBUG = OUTPUT_DIR / "millbrae_transit_summary_2023_2035_2040_2050with2050NP_debug.xlsx"
-DEFAULT_OUTPUT = OUTPUT_DIR / "millbrae_transit_summary_2023_2035_2040_2050with2050NP.xlsx"
+DEFAULT_OUTPUT_DEBUG = OUTPUT_DIR / "millbrae_transit_summary_2023_2035_2040_2050_debug.xlsx"
+DEFAULT_OUTPUT = OUTPUT_DIR / "millbrae_transit_summary_2023_2035_2040_2050.xlsx"
 DEFAULT_RUNS = {
     "2023": Path(r"M:\Application\Model One\RTP2025\IncrementalProgress\2023_TM161_IPA_35"),
     "2035": Path(r"M:\Application\Model One\RTP2025\Blueprint\2035_TM161_FBP_Plan_16"),
     "2040": Path(r"M:\Application\Model One\RTP2025\Blueprint\2040_TM161_FBP_Plan_01"),
     "2050": Path(r"M:\Application\Model One\RTP2025\Blueprint\2050_TM161_FBP_Plan_16"),
-    "2050NP": Path(r"M:\Application\Model One\RTP2025\Blueprint\2050_TM161_FBP_NoProject_17"),
+    "2050PlanMinusTrn": Path(r"M:\Application\Model One\RTP2025\Blueprint\2050_TM161_FBP_Plan_16_minusTrn_01"),
 }
 
 NODE_COLUMNS = [
@@ -342,11 +342,18 @@ def main():
             })
 
     movements = pd.DataFrame(movement_rows)
-    movements_clean = movements.loc[(movements['Year'] == "2023") & (movements['Link record observed'] == 'Yes')]
+    # movements_clean = movements.loc[(movements['Year'] == "2023") & (movements['Link record observed'] == 'Yes')]
+    movements_clean = movements.loc[movements['Link record observed'] == 'Yes']
     lines = pd.concat(line_frames, ignore_index=True)
     operators = pd.concat(operator_frames, ignore_index=True)
     operators_clean = operators.loc[operators['Operator'] != 'No observed line-haul stop']
-    notes = pd.DataFrame({"Notes": [
+    notes = pd.DataFrame({"README": [
+        "Data summarized by MTC staff to support City of Millbrae's future Millbrae Multimodal Integrated Station concept plan project."
+        "The data should be used for this purpose only and not for any other analysis. The data should not be redistributed without permission.",
+        "Documentation on transit mode: https://github.com/BayAreaMetro/modeling-website/wiki/TransitModes."
+        "Documentation on transit support links: https://github.com/BayAreaMetro/modeling-website/wiki/TransitNetworkCoding.",
+    ]})
+    notes_detail = pd.DataFrame({"Notes": [
         "Daily totals sum all five periods and 15 access/path segments per period.",
         "Boardings are AB_BRDA at A; alightings are AB_XITB at B. Values are passenger events.",
         "All numeric station and auxiliary nodes from the reference workbook are included.",
@@ -366,6 +373,7 @@ def main():
         copy_node_reference_sheet(writer.book, args.stations)
         operators_clean.to_excel(writer, sheet_name="Volumes_by_Station_Operator", index=False)
         movements_clean.to_excel(writer, sheet_name="Access_Egress", index=False)
+        notes.to_excel(writer, sheet_name="README", index=False)
         for worksheet in writer.sheets.values():
             worksheet.freeze_panes = "A2"
             worksheet.auto_filter.ref = worksheet.dimensions
@@ -380,7 +388,7 @@ def main():
         lines.to_excel(writer, sheet_name="Station lines_debug", index=False)
         movements.to_excel(writer, sheet_name="Access_Egress_debug", index=False)
         pd.DataFrame(sources).to_excel(writer, sheet_name="Run sources", index=False)
-        notes.to_excel(writer, sheet_name="Notes", index=False)
+        notes_detail.to_excel(writer, sheet_name="README", index=False)
         for worksheet in writer.sheets.values():
             if worksheet.title == "Node references":
                 continue
