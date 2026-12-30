@@ -18,7 +18,7 @@ import shutil
 CALIB_DIR = Path("M:/Development/Travel Model One/Calibration/Version 1.7")
 
 # UEC_DIR = Path("X:/travel-model-one-tm1.7_calibration/model-files/model")
-UEC_DIR = Path("E:/GitHub/travel-model-one/model-files/model")
+UEC_DIR = Path("E:/GitHub/travel-model-one-tm1.7_calibration/model-files/model")
 BOX_DIR = Path("E:/Box/Modeling and Surveys/Development/Travel Model 1.7/Calibration/workbooks_TM1.7")
 
 
@@ -29,7 +29,7 @@ def parse_arguments():
     )
     parser.add_argument('submodel', type=str, 
                         choices = ['DestinationChoice', 'AutomobileOwnership', 
-                                   'TourModeChoice', 'TripModeChoice', 'CoordinatedDailyActivityPattern'  ],
+                                   'TourModeChoice', "StopFrequency", 'TripModeChoice', 'CoordinatedDailyActivityPattern', "INMF"  ],
                        help='Submodel name (e.g., DestinationChoice, AutomobileOwnership)')
     parser.add_argument('version', type=str,
                        help='Version string')
@@ -148,14 +148,58 @@ def get_config(submodel, version):
         uec_src_workbook = UEC_DIR / "TM1.6.1 version" / "CoordinatedDailyActivityPattern_TM1.6.1.xls"
 
         # sheet, column, startRow, endRow
+        # Leaving university student as well as children < 18 unchanged
         copy_src = {
-            "Mandatory":        ("calibration", 13, 31, 38),
-            "Non-Mandatory":    ("calibration", 14, 31, 38)
+            "Mandatory_a":   ("calibration", 13, 31, 32),
+            "Mandatory_b":       ("calibration",13, 34, 35),
+            "Non-Mandatory_a":    ("calibration", 14, 31, 32),
+            "Non-Mandatory_b":    ("calibration", 14, 34, 35)
         }
 
         copy_dst = {
-            "Mandatory":        [("OnePerson",  7, 33, 40)],
-            "Non-Mandatory":    [("OnePerson", 8, 33, 40)]
+            "Mandatory_a":        [("OnePerson",  7, 33, 34)],
+            "Mandatory_b":        [("OnePerson",  7, 36, 37)],
+            "Non-Mandatory_a":    [("OnePerson", 8, 33, 34)],
+            "Non-Mandatory_b":    [("OnePerson", 8, 36, 37)]
+        }
+
+
+    elif submodel == "JointTourFrequency":
+        calib_workbook = CALIB_DIR / "06 Joint Tour Frequency" / f"06_JointTourFrequency_2023_{version}.xlsx"
+        uec_src_workbook = UEC_DIR / "TM1.6.1 version" / "JointTours_TM1.6.1.xls"
+
+        copy_src = {
+             "Frequency":        ("calibration", 3, 22, 32, 32)
+        }
+
+        copy_dst = {
+             "Frequency":        [("31_Frequency", 8, 27, 51, 51)],
+        }
+
+    elif submodel == "INMF":
+        calib_workbook = CALIB_DIR / "07 Individual Non-Mandatory Tour Frequency" / f"07_IndividualNonMandatoryTourFreq_2023_{version}.xlsx"
+        uec_src_workbook = UEC_DIR / "TM1.6.1 version" / "IndividualNonMandatoryTourFrequency_TM1.6.1.xls"
+
+        copy_src = {
+            "Full Time Worker":        ("calibration", 3, 79, 85),
+            "Part Time Worker":    ("calibration", 4, 79, 85),
+            #"University":             ("calibration", 5, 79, 85),
+            "Non Worker":   ("calibration", 6, 79, 85),
+            "Retired":    ("calibration", 7, 79, 85),
+            # "Student of driving age":    ("calibration", 8, 69, 75),
+            # "Student of non driving age":    ("calibration", 9, 69, 75),
+            # "Child":    ("calibration", 10, 69, 75),
+        }
+
+        copy_dst = {
+            "Full Time Worker":        [("1_FullTimeWorker", 7, 244, 250)],
+            "Part Time Worker":    [("2_PartTimeWorker", 7, 244, 250)],
+            #"University":             [("3_UnivStudent", 7, 244, 250)],
+            "Non Worker":   [("4_NonWorker", 7, 244, 250)],
+            "Retired":    [("5_Retiree", 7, 244, 250)],
+            # "Student of driving age":    [("6_DrivingSchoolChild", 7, 244, 250)],
+            # "Student of non driving age":    [("7_PreDrivingSchoolChild", 7, 244, 250)],
+            # "Child":    [("8_PreSchoolChild", 7, 244, 250)],
         }
 
     elif submodel == "TourModeChoice":
@@ -212,6 +256,43 @@ def get_config(submodel, version):
             "cbd_othdiscr":  [("OthDiscr",   5, 476, 483)],
             "cbd_workbased": [("WorkBased",  5, 479, 486)]
         }
+
+    elif submodel == "StopFrequency":
+        calib_workbook = CALIB_DIR / "12 Stop Frequency" / f"12_StopFrequency_2023_{version}.xlsx"
+        uec_src_workbook = UEC_DIR / "TM1.6.1 version" / "StopFrequency_TM1.6.1.xls"
+
+        # sheet, startColumn, endColumn, startRow, endRow
+
+        copy_src = {
+            "work": ("constants", 19, 34, 6, 8),
+            "escort": ("constants", 19, 34, 15, 17),
+            "shop":("constants", 19, 34, 18, 20),
+            "maintenance": ("constants", 19, 34, 21, 23),
+            "eatout": ("constants", 19, 34, 24, 26),
+            "visit": ("constants", 19, 34, 27, 29),
+            "discretionary": ("constants", 19, 34, 30, 32),
+            "atwork": ("constants", 19, 34, 33, 35),
+            "joint": ("constants", 19, 34, 36, 38),
+        }
+
+        copy_dst = {
+            "work": [("Work", 7, 22, 57, 59)],
+            "escort": [("escort", 7, 22, 57, 59)],
+            "shop": [("shop", 7, 22, 60, 62)],
+            "eatout": [("eat", 7, 22, 64, 66)],
+            "maintenance": [("maint", 7, 22, 60, 62)],
+            "visit": [("visit", 7, 22, 64, 66)],
+            "discretionary": [("discr", 7, 22, 59, 61)],
+            "atwork": [("subtour", 7, 22, 19, 21)],
+            "joint": [
+                ("escort", 7, 22, 60, 62),
+                ("shop", 7, 22, 63, 65),
+                ("eat", 7, 22, 67, 69),
+                ("maint", 7, 22, 63, 65),
+                ("visit", 7, 22, 67, 69),
+                ("discr", 7, 22, 62, 64)
+            ]
+        }
         
     elif submodel == "TripModeChoice":
         calib_workbook = CALIB_DIR / "15 Trip Mode Choice" / f"15_TripModeChoice_2023_{version}.xlsx"
@@ -251,6 +332,17 @@ def get_config(submodel, version):
 
     return uec_src_workbook, config
 
+def read_block_data(worksheet, start_column, end_column, start_row, end_row):
+    """Read data from a block in a Calibration Worksheet"""
+    data = []
+    for col in range(start_column, end_column + 1):
+        for row in range(start_row, end_row + 1):
+            value = worksheet.cell(row=row, column=col).value
+            if value is None:
+                raise ValueError(f"Missing value at row {row}, column {col}")
+            data.append(value)
+
+    return data
 
 def read_column_data(worksheet, column, start_row, end_row):
     """Read data from a specific column range in a Calibration Worksheet."""
@@ -261,6 +353,18 @@ def read_column_data(worksheet, column, start_row, end_row):
             raise ValueError(f"Data contains None/NA at row {row}; Cell Value: {cell_value}")
         data.append(cell_value)
     return data
+
+def write_block_data(worksheet, data, start_column, end_column, start_row, end_row):
+    """Write block data to a specific range starting at the start_column and start_row in UEC Workbook"""
+    ## xlwt used 0-based index so adjust 1-based index to 0 
+    if start_column > end_column or start_row > end_row:
+        raise ValueError("Invalid destination block bounds")
+
+    index = 0
+    for col in range(start_column, end_column + 1):
+        for row in range(start_row, end_row + 1):
+            worksheet.write(row - 1, col - 1, data[index])
+            index += 1
 
 
 def write_column_data(worksheet, data, column, start_row):
@@ -311,6 +415,20 @@ def main():
         
         # Process each copy operation
         for name in copy_src.keys():
+            if len(copy_src[name]) == 5:
+                sheet, c1, c2, r1, r2 = copy_src[name]
+                data = read_block_data(calib_workbook_obj[sheet], c1, c2, r1, r2)
+
+                for dst_sheet, dc1, dc2, dr1, dr2 in copy_dst[name]:
+                    if (c2 - c1, r2 - r1) != (dc2 - dc1, dr2 - dr1):
+                        raise ValueError(f"Block dimensions differ for {name}")
+
+                    print(f"Copying to {dst_sheet} @ "
+                            f"({dr1},{dc1}) - ({dr2},{dc2})")
+                    write_sheet = uec_workbook.get_sheet(sheet_index_by_name[dst_sheet])
+                    write_block_data(write_sheet, data, dc1, dc2, dr1, dr2)
+                continue
+
             calib_sheetname, calib_column, calib_start_row, calib_end_row = copy_src[name]
             
             print(f"Reading {name} from sheet {calib_sheetname} @ "
