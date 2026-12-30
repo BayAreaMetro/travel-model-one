@@ -41,7 +41,7 @@ COPY_FILES = {
         "vmt_vht_metrics_by_taz",
         # "trips_cordon_mode_summary",
         # "truck_trips_by_timeperiod",
-        # "transit_crowding_complete",
+        "transit_crowding_complete",
         # "NPA_metrics_Goal_1A_to_1F",
         # "NPA_metrics_Goal_1G_1H",
         # "NPA_metrics_Goal_2",
@@ -76,7 +76,7 @@ COPY_FILES = {
         # "network_trn_links",
         # "network_trn_links_long", # via shapefile_move_timeperiod_to_rows.py
         # "network_trn_route_links",
-        # "network_trn_lines"
+        "network_trn_lines"
     ],
     "OUTPUT\\emfac":[
         "emfac_summary",
@@ -109,6 +109,7 @@ RUN_SET_MODEL_PATHS = {
     'RTP2025_IP'    :'M:\\Application\\Model One\\RTP2025\\IncrementalProgress',
     'STIP2024'      :'M:\\Application\\Model One\\STIP2024',
     'STIP2026'      :'M:\\Application\\Model One\\STIP2026',
+    'TIP2027'       : 'M:\\Application\\Model One\\TIP2027\\Scenarios'
 }
 
 OFFMODEL_MISSING_YEAR_EXIT_CODE = 3
