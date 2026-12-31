@@ -273,7 +273,7 @@ def cube_network_to_shapefiles(
     TRANSIT_CROWDING_FILE: pathlib.Path,
     WORKING_DIR: pathlib.Path,
     by_operator: bool = False,
-    TRN_STOP_INFO_FILE: pathlib.Path = pathlib.Path("M:\\Application\\Model One\\Networks\\TM1_2015_Base_Network\\Node Description.xls"),
+    TRN_STOP_INFO_FILE: pathlib.Path = pathlib.Path("E:\\GitHub\\TM1_Base_Network\\Node Description.xls"),
 ):
     """ See comprehensive documenation in USAGE string.
 

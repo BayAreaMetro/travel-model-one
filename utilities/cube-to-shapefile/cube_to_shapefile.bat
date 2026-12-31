@@ -4,14 +4,15 @@ REM e.g. M:\Application\Model One\RTP2025\INPUT_DEVELOPMENT\Networks\BlueprintNe
 @echo on
 Setlocal EnableDelayedExpansion
 
-for %%y in (2015 2023 2035 2050) do (
+for %%y in (2015 2023 2030 2035 2040 2050) do (
 
     rem only do Baseline for past years
-    if %%y LEQ 2023 (
-        set NETWORKS=Baseline
-    ) else (
-        set NETWORKS=Baseline Blueprint BPwithoutTransit Alt1
-    )
+    @REM if %%y LEQ 2023 (
+    @REM     set NETWORKS=Baseline
+    @REM ) else (
+    @REM     set NETWORKS=Baseline Blueprint BPwithoutTransit Alt1
+    @REM )
+    set NETWORKS=TIP2027
     echo Processing %%y and networks !NETWORKS!
 
     for %%X in (!NETWORKS!) do (

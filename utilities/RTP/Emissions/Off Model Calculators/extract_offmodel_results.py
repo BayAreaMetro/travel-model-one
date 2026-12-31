@@ -7,6 +7,9 @@ Prerequisite: off model calculator workbooks for a given run has been generated 
 Example call:
 `python extract_offmodel_results.py ModelRuns.xlsx`
 
+For a single run:
+`python extract_offmodel_results.py --run-directory path/to/model_run`
+
 """
 
 import argparse
@@ -20,6 +23,12 @@ LOG_FILE = "extract_offmodel_results_{}.log"
 
 # create logger
 LOGGER = logging.getLogger(__name__)
+
+MISSING_YEAR_RESULTS_EXIT_CODE = 3
+
+
+class MissingYearResults(Exception):
+    """A workbook does not contain off-model results for the model year."""
 
 #####################################
 RUN_LOCATIONS = {
@@ -82,6 +91,13 @@ def extract_off_model_calculator_result(run_directory, run_id, calculator_name):
             f'Out_daily_GHG_reduced_{year}': 'daily_ghg_reduction',
             f'Out_per_capita_GHG_reduced_{year}': 'per_capita_ghg_reduction'
         }
+        if 'Horizon Run ID' not in off_model_df.columns:
+            raise KeyError(f"'Horizon Run ID' missing from workbook {off_model_wb}")
+        missing_year_cols = [col for col in extract_cols if col != 'Horizon Run ID' and
+                             col not in off_model_df.columns]
+        if missing_year_cols:
+            raise MissingYearResults(f'{off_model_wb} is missing {missing_year_cols}')
+
         vmt_col = f'Out_daily_VMT_reduced_{year}'
         if vmt_col in off_model_df.columns:
             extract_cols[vmt_col] = 'daily_vmt_reduction'
@@ -102,7 +118,11 @@ def summarize_off_model_calculator_results(run_directory, run_id, calculator_nam
     all_calculators_results = []
     for name in calculator_names_list:
         LOGGER.info(f'Extracting {name} results for run {run_id}')
-        calculator_result = extract_off_model_calculator_result(run_directory, run_id, name)
+        try:
+            calculator_result = extract_off_model_calculator_result(run_directory, run_id, name)
+        except MissingYearResults as error:
+            LOGGER.info(f'Skipping off-model results for run {run_id}: {error}')
+            return None, None
         if calculator_result is not None:
             all_calculators_results.append(calculator_result)
 
@@ -123,9 +143,34 @@ def summarize_off_model_calculator_results(run_directory, run_id, calculator_nam
 
     return off_model_summary, off_model_tot
 
+def extract_run_results(run_directory):
+    """Refresh and extract the off-model workbooks for one model run."""
+    run_directory = pathlib.Path(run_directory)
+    if not run_directory.is_dir():
+        raise FileNotFoundError(f'Model run directory does not exist: {run_directory}')
+
+    run_id = run_directory.name
+    offmodel_dir = run_directory / 'OUTPUT' / 'offmodel'
+    if not (offmodel_dir / 'offmodel_output').is_dir():
+        LOGGER.info(f'Off-model output directory does not exist for run {run_id}')
+        return True
+
+    off_model_summary, off_model_tot = summarize_off_model_calculator_results(
+        run_directory, run_id,
+        [BIKE_SHARE, CAR_SHARE, TARGETED_TRANS_ALT, VAN_POOL, CHARGER, VEH_BUYBACK, EBIKE]
+    )
+    if off_model_summary is None:
+        return False
+    if len(off_model_summary) > 0:
+        off_model_summary.to_csv(offmodel_dir / 'off_model_summary_withVMT.csv', index=False)
+        off_model_tot.to_csv(offmodel_dir / 'off_model_tot_withVMT.csv')
+    return True
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=USAGE)
-    parser.add_argument("modelruns_xlsx", help="Path to ModelRuns.xlsx")
+    parser.add_argument('--run-directory', help='Extract results for one model run directory')
+    parser.add_argument('--signal-missing-results', action='store_true',
+                        help='Return exit code 3 when results for the model year are missing')
     args = parser.parse_args()
 
     LOGGER.setLevel('INFO')
@@ -135,6 +180,11 @@ if __name__ == '__main__':
     ch.setLevel('INFO')
     ch.setFormatter(logging.Formatter('%(message)s', datefmt='%m/%d/%Y %I:%M:%S %p'))
     LOGGER.addHandler(ch)
+
+    if args.run_directory:
+        extracted = extract_run_results(args.run_directory)
+        sys.exit(MISSING_YEAR_RESULTS_EXIT_CODE if args.signal_missing_results and not extracted else 0)
+
     # file handlers
     fh = logging.FileHandler(LOG_FILE.format(datetime.date.today()), mode='w')
     fh.setLevel('INFO')
@@ -149,21 +199,39 @@ if __name__ == '__main__':
         CHARGER, VEH_BUYBACK, EBIKE,
     ]
 
-    for model_run in runs_with_off_models.itertuples(index=False):
-        run = model_run.directory
-        run_location = RUN_LOCATIONS.get(model_run.run_set)
-        if run_location is None:
-            LOGGER.warning(
-                f'run_set value {model_run.run_set} has no off-model run location; skipping run {run}'
-            )
-            continue
-        run_directory = run_location / run
+    # extract FBP off-model results
+    for run in runs_with_off_models_FBP['directory']:
+        run_directory = os.path.join(TM_RUN_LOCATION_BP, run)
+        off_model_output_dir = os.path.join(run_directory, 'OUTPUT', 'offmodel', 'offmodel_output')
+        if not os.path.exists(os.path.join(off_model_output_dir, 'off_model_summary_withVMT.csv')):
+            off_model_summary, off_model_tot = summarize_off_model_calculator_results(
+                run_directory, 
+                run,
+                [BIKE_SHARE, CAR_SHARE, TARGETED_TRANS_ALT, VAN_POOL, CHARGER, VEH_BUYBACK, EBIKE]
+                )
+            if off_model_summary is not None and len(off_model_summary) > 0:
+                off_model_summary.to_csv(os.path.join(run_directory, 'OUTPUT', 'offmodel', 'off_model_summary_withVMT.csv'), index=False)
+                off_model_tot.to_csv(os.path.join(run_directory, 'OUTPUT', 'offmodel', 'off_model_tot_withVMT.csv'))
+        elif not os.path.exists(off_model_output_dir):
+            LOGGER.info(f'Off-model output directory does not exist for run {run}')
+        else:
+            LOGGER.info(f'Off-model summary already exists for run {run}')
 
-        off_model_output_dir = run_directory / 'OUTPUT' / 'offmodel' / 'offmodel_output'
-        summary_file = run_directory / 'OUTPUT' / 'offmodel' / 'off_model_summary_withVMT.csv'
-        totals_file = run_directory / 'OUTPUT' / 'offmodel' / 'off_model_tot_withVMT.csv'
-        if not off_model_output_dir.exists():
-            LOGGER.info(f'Off-model output directory {off_model_output_dir} does not exist for run {run}')
+    # extract IP off-model results
+    for run in runs_with_off_models_IP['directory']:
+        run_directory = os.path.join(TM_RUN_LOCATION_IP, run)
+        off_model_output_dir = os.path.join(run_directory, 'OUTPUT', 'offmodel', 'offmodel_output')
+        if not os.path.exists(os.path.join(off_model_output_dir, 'off_model_summary_withVMT.csv')):
+            off_model_summary, off_model_tot = summarize_off_model_calculator_results(
+                run_directory, 
+                run,
+                [BIKE_SHARE, CAR_SHARE, TARGETED_TRANS_ALT, VAN_POOL, CHARGER, VEH_BUYBACK, EBIKE]
+                )
+            if off_model_summary is not None and len(off_model_summary) > 0:
+                off_model_summary.to_csv(os.path.join(run_directory, 'OUTPUT', 'offmodel', 'off_model_summary_withVMT.csv'), index=False)
+                off_model_tot.to_csv(os.path.join(run_directory, 'OUTPUT', 'offmodel', 'off_model_tot_withVMT.csv'))
+        elif not os.path.exists(off_model_output_dir):
+            LOGGER.info(f'Off-model output directory does not exist for run {run}')
         else:
             off_model_summary, off_model_tot = summarize_off_model_calculator_results(
                 run_directory,
