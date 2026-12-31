@@ -73,7 +73,7 @@ for tp in timeperiodList:
         (loadednet_df['cspd'+tp] >= 55) & (loadednet_df['cspd'+tp] < 60),
         (loadednet_df['cspd'+tp] >= 60)]
     SpeedBin_choices = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
-    loadednet_df[' speedBin'] = np.select(Speed_conditions, SpeedBin_choices, default='null')
+    loadednet_df[' speedBin'] = np.select(Speed_conditions, SpeedBin_choices, default=-1)
 
     # reset speeds to 25 mph for dummy links (these are dummy/centroid connector-access links)
     loadednet_df[' speedBin'] = np.where(loadednet_df['ft']==6, 6, loadednet_df[' speedBin']).astype(int)
